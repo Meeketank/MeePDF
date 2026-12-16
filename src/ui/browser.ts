@@ -7,6 +7,18 @@ export const toolCard = (t: Tool) => h('a.card', { href: `#/tool/${t.id}` },
   h('div.ct', h('h3', t.name), h('p', t.desc)),
   t.partial ? h('span.badge', { title: t.partial }, 'Limits') : null);
 
+/** Rows shown as swipe sliders on phones. */
+const SLIDERS: [string, string, string[]][] = [
+  ['Popular', 'The ones most people reach for', ['merge', 'split', 'compress', 'pdf2word', 'word2pdf', 'pdf2jpg', 'jpg2pdf', 'edit', 'sign']],
+  ['Image related', 'Pictures, photos and scans', ['jpg2pdf', 'pdf2jpg', 'scan', 'ocr', 'watermark', 'edit']],
+  ['Document related', 'Word, Excel, PowerPoint, web and text', ['word2pdf', 'pdf2word', 'excel2pdf', 'pdf2excel', 'ppt2pdf', 'pdf2ppt', 'html2pdf', 'pdf2md', 'pdfa']],
+  ['Organize pages', 'Order, cut and combine', ['merge', 'split', 'organize', 'remove', 'extract', 'rotate', 'crop', 'pagenumbers']],
+  ['Edit and sign', 'Change, fill and approve', ['edit', 'sign', 'forms', 'watermark', 'redact', 'compare']],
+  ['Security', 'Protect, unlock and hide', ['protect', 'unlock', 'redact', 'sign']],
+  ['Optimize and read', 'Smaller files and readable scans', ['compress', 'repair', 'ocr', 'summarize', 'translate', 'workflows']],
+];
+const phone = matchMedia('(max-width: 700px)');
+
 let cat: Cat | 'all' = 'all';
 let query = '';
 
@@ -17,6 +29,8 @@ export function toolBrowser(initial?: string): HTMLElement {
   const tabs = h('div.tabs.cats', { role: 'tablist' });
   const grid = h('div.grid');
   const count = h('p.tcount');
+  const sliders = h('div.sliders');
+  phone.addEventListener('change', () => draw());
   const draw = () => {
     tabs.innerHTML = '';
     for (const c of CATS) {
@@ -24,12 +38,19 @@ export function toolBrowser(initial?: string): HTMLElement {
       tabs.append(h('button.tab' + (cat === c.id ? '.on' : ''), { role: 'tab', 'aria-selected': cat === c.id, onclick: () => { cat = c.id; draw(); } }, c.name, h('span.n', String(n))));
     }
     grid.innerHTML = '';
+    sliders.innerHTML = '';
     const ql = query.trim().toLowerCase();
     const list = TOOLS.filter((t) => (cat === 'all' || t.cat === cat) && (!ql || `${t.name} ${t.desc}`.toLowerCase().includes(ql)));
+    const useSliders = phone.matches && cat === 'all' && !ql;
+    grid.hidden = useSliders; sliders.hidden = !useSliders;
+    if (useSliders) for (const [title, sub, ids] of SLIDERS) {
+      const tools = ids.map((id) => TOOLS.find((t) => t.id === id)!).filter(Boolean);
+      sliders.append(h('section.slider', h('div.shead', h('h3', title), h('span', sub)), h('div.strack', ...tools.map((t) => h('div.sitem', toolCard(t))))));
+    }
     list.forEach((t, i) => { const c = toolCard(t); c.style.setProperty('--i', String(Math.min(i, 14))); grid.append(c); });
     if (!list.length) grid.append(h('p.muted', 'No tool matches that. Try another word.'));
     count.textContent = `${list.length} tool${list.length === 1 ? '' : 's'}`;
   };
   draw();
-  return h('div.browser', h('div.bsearch', q), tabs, count, grid);
+  return h('div.browser', h('div.bsearch', q), tabs, count, sliders, grid);
 }
