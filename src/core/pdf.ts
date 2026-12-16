@@ -1,0 +1,144 @@
+import * as pdfjs from 'pdfjs-dist';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { PDFDocument } from 'pdf-lib';
+
+pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+
+export type Out = { name: string; data: Uint8Array | Blob; mime: string };
+export const MIME_PDF = 'application/pdf';
+
+export const bytesOf = async (f: File | Blob) => new Uint8Array(await f.arrayBuffer());
+export const baseName = (n: string) => n.replace(/\.[^.]+$/, '');
+export const pdfOut = (name: string, data: Uint8Array): Out => ({ name, data, mime: MIME_PDF });
+
+export function fmtSize(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1048576).toFixed(2)} MB`;
+}
+
+const base = import.meta.env.BASE_URL;
+export async function openPdf(data: Uint8Array, password?: string) {
+  // pdf.js takes ownership of the buffer, so hand it a copy
+  return pdfjs.getDocument({
+    data: data.slice(),
+    password,
+    standardFontDataUrl: `${base}vendor/pdfjs/standard_fonts/`,
+    cMapUrl: `${base}vendor/pdfjs/cmaps/`,
+    cMapPacked: true,
+    wasmUrl: `${base}vendor/pdfjs/wasm/`,
+  }).promise;
+}
+export type PdfJsDoc = Awaited<ReturnType<typeof openPdf>>;
+
+export async function renderPage(doc: PdfJsDoc, n: number, scale: number, canvas?: HTMLCanvasElement) {
+  const page = await doc.getPage(n);
+  const vp = page.getViewport({ scale });
+  const c = canvas ?? document.createElement('canvas');
+  c.width = Math.ceil(vp.width);
+  c.height = Math.ceil(vp.height);
+  await page.render({ canvas: c, viewport: vp }).promise;
+  return c;
+}
+
+export const canvasBlob = (c: HTMLCanvasElement, type = 'image/jpeg', q = 0.85) =>
+  new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode image'))), type, q));
+
+export async function loadLib(data: Uint8Array) {
+  try {
+    return await PDFDocument.load(data, { updateMetadata: false });
+  } catch (e) {
+    const m = String((e as Error).message || e);
+    if (/encrypt/i.test(m)) throw new Error('This PDF is password protected. Use Unlock PDF first.');
+    throw new Error('This file could not be read as a PDF. Try Repair PDF.');
+  }
+}
+
+export { parseRanges } from './ranges';
+
+export function download(out: Out) {
+  const blob = out.data instanceof Blob ? out.data : new Blob([out.data as BlobPart], { type: out.mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = out.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+export async function zipOuts(outs: Out[], name = 'meepdf.zip'): Promise<Out> {
+  const { default: JSZip } = await import('jszip');
+  const z = new JSZip();
+  const used = new Set<string>();
+  for (const o of outs) {
+    let n = o.name;
+    for (let i = 2; used.has(n); i++) n = o.name.replace(/(\.[^.]+)?$/, ` (${i})$1`);
+    used.add(n);
+    z.file(n, o.data);
+  }
+  return { name, data: await z.generateAsync({ type: 'uint8array' }), mime: 'application/zip' };
+}
+
+export type TextLine = { text: string; x: number; y: number; size: number; w: number; bold: boolean; items: { str: string; x: number; w: number }[] };
+export type PageText = { width: number; height: number; lines: TextLine[] };
+
+/** Text of one page grouped into lines, y measured from the top in PDF points. */
+export async function pageText(doc: PdfJsDoc, n: number): Promise<PageText> {
+  const page = await doc.getPage(n);
+  const vp = page.getViewport({ scale: 1 });
+  const tc = await page.getTextContent();
+  type It = { str: string; x: number; y: number; size: number; w: number; bold: boolean };
+  const items: It[] = [];
+  for (const it of tc.items as { str: string; transform: number[]; width: number; fontName?: string }[]) {
+    if (!('str' in it) || !it.str.trim()) continue;
+    const [a, b, , d, e, f] = it.transform;
+    const size = Math.hypot(a, b) || Math.abs(d);
+    const style = (tc.styles as Record<string, { fontFamily?: string }>)[it.fontName ?? ''];
+    const bold = /bold|black|heavy/i.test(`${it.fontName ?? ''} ${style?.fontFamily ?? ''}`);
+    items.push({ str: it.str, x: e, y: vp.height - f, size, w: it.width, bold });
+  }
+  const lines: TextLine[] = [];
+  const sorted = items.sort((p, q) => Math.abs(p.y - q.y) < Math.min(p.size, q.size) * 0.5 ? p.x - q.x : p.y - q.y);
+  for (const it of sorted) {
+    const l = lines.find((ln) => Math.abs(ln.y - it.y) < Math.max(2, it.size * 0.4));
+    if (l) l.items.push({ str: it.str, x: it.x, w: it.w });
+    else lines.push({ text: '', x: it.x, y: it.y, size: it.size, w: 0, bold: it.bold, items: [{ str: it.str, x: it.x, w: it.w }] });
+  }
+  for (const l of lines) {
+    l.items.sort((p, q) => p.x - q.x);
+    let s = '';
+    let prevEnd = -1;
+    for (const i of l.items) {
+      if (prevEnd >= 0 && i.x - prevEnd > l.size * 0.15 && !s.endsWith(' ') && !i.str.startsWith(' ')) s += ' ';
+      s += i.str;
+      prevEnd = i.x + i.w;
+    }
+    l.text = s.replace(/\s+/g, ' ').trim();
+    l.x = l.items[0].x;
+    l.w = prevEnd - l.x;
+  }
+  lines.sort((a, b) => a.y - b.y);
+  return { width: vp.width, height: vp.height, lines: lines.filter((l) => l.text) };
+}
+
+export async function allText(doc: PdfJsDoc, onPage?: (n: number) => void) {
+  const pages: PageText[] = [];
+  for (let i = 1; i <= doc.numPages; i++) { pages.push(await pageText(doc, i)); onPage?.(i); }
+  return pages;
+}
+
+export const toBlobPart = (u: Uint8Array) => u as unknown as BlobPart;
+
+/** Splits a line into cells where there is a wide horizontal gap (table-like text). */
+export function cellsOf(l: TextLine): string[] {
+  const cells: string[] = [];
+  let cur = '', end = -1;
+  for (const it of l.items) {
+    if (end >= 0 && it.x - end > Math.max(8, l.size * 0.9) && cur.trim()) { cells.push(cur.trim()); cur = ''; }
+    cur += it.str; end = it.x + it.w;
+  }
+  if (cur.trim()) cells.push(cur.trim());
+  return cells;
+}
+export const isRow = (l: TextLine) => { const c = cellsOf(l); return c.length >= 2 && l.items.some((it, i) => i > 0 && it.x - (l.items[i - 1].x + l.items[i - 1].w) > l.size * 2); };

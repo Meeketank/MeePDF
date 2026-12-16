@@ -1,0 +1,6 @@
+node_modules
+dist
+public/vendor
+tests/fixtures
+tests/out
+tests/out2
