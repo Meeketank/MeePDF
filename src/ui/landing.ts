@@ -1,14 +1,24 @@
-import { CATS, TOOLS, byId } from '../tools/registry';
+import { TOOLS } from '../tools/registry';
+import { toolBrowser } from './browser';
 import { h, svgIcon } from './dom';
 
-const POPULAR = ['merge', 'split', 'compress', 'pdf2word', 'word2pdf', 'pdf2jpg', 'jpg2pdf', 'edit', 'sign', 'ocr', 'protect', 'organize'];
+const INTENTS: [string, string, string, string][] = [
+  ['merge', 'Combine several PDFs', 'Put files in order and join them into one.', '<path d="M8 4v6l4 4 4-4V4M12 14v6"/>'],
+  ['compress', 'Make a PDF smaller', 'Shrink a file so it is easy to email or upload.', '<path d="M8 7l4 4 4-4M8 17l4-4 4 4"/>'],
+  ['pdf2word', 'Turn a PDF into Word', 'Get editable text, headings, lists and tables.', '<path d="M8 9l1.5 6L12 10l2.5 5L16 9"/>'],
+  ['word2pdf', 'Save Word as PDF', 'Make documents easy to read and share.', '<path d="M8 9l1.5 6L12 10l2.5 5L16 9"/>'],
+  ['edit', 'Add text or pictures', 'Type on a page, draw, highlight or white out.', '<path d="M6 18l1-4 8-8 3 3-8 8-4 1z"/>'],
+  ['sign', 'Sign a document', 'Draw, type or upload your signature and place it.', '<path d="M5 17c3 0 3-9 6-9s0 8 3 8 3-4 5-4M5 20h14"/>'],
+  ['ocr', 'Read a scanned page', 'Make scans searchable and copyable with OCR.', '<path d="M5 9V6h3M16 6h3v3M19 15v3h-3M8 18H5v-3M8 12h8"/>'],
+  ['protect', 'Lock with a password', 'Encrypt a PDF so only people with the password can open it.', '<rect x="7" y="11" width="10" height="7" rx="1.5"/><path d="M9 11V9a3 3 0 0 1 6 0v2"/>'],
+];
 
 const hero = () => h('section.lhero', h('div.wrap.lgrid',
   h('div.ltext',
     h('span.eyebrow', 'Free. Private. No sign-up.'),
     h('h1', 'PDF tools that stay on your device'),
     h('p', 'Merge, split, compress, convert, edit, sign and scan. MeePDF does the work inside your browser, so your documents are never uploaded anywhere.'),
-    h('div.cta', h('a.btn.big.inline', { href: '#/tools' }, 'Browse all tools'), h('a.btn.ghost.big.inline', { href: '#/tool/merge' }, 'Merge PDF')),
+    h('div.cta', h('button.btn.big.inline', { onclick: () => document.getElementById('all-tools')?.scrollIntoView({ behavior: 'smooth' }) }, 'Browse all tools'), h('a.btn.ghost.big.inline', { href: '#/tool/merge' }, 'Merge PDF')),
     h('ul.trust', ...['No uploads', 'No watermark', 'No file limits', 'Works offline'].map((t) => h('li', svgIcon('<path d="M5 12l4 4 10-10"/>', 16), t)))),
   h('div.lart', art())));
 
@@ -23,13 +33,7 @@ function art() {
   return wrap;
 }
 
-const toolCard = (id: string) => {
-  const t = byId(id)!;
-  return h('a.pop', { href: `#/tool/${t.id}` }, h('div.ico', svgIcon(`<path d="M8 3h6l4 4v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" opacity=".35"/>${t.glyph}`, 26)), h('span', t.name));
-};
-
 export function landing(): HTMLElement {
-  const cats = CATS.filter((c) => c.id !== 'all');
   const feats: [string, string, string][] = [
     ['<rect x="7" y="11" width="10" height="7" rx="1.5"/><path d="M9 11V9a3 3 0 0 1 6 0v2"/>', 'Private by design', 'Files are processed by your own browser. Nothing is sent to a server, so confidential contracts and IDs stay with you.'],
     ['<path d="M12 4v10M8 10l4 4 4-4M5 19h14"/>', 'No limits, no watermark', 'No sign-up, no daily quota, no logo stamped on your output. Use it as often as you like.'],
@@ -43,18 +47,26 @@ export function landing(): HTMLElement {
     ['What is different from cloud PDF sites?', 'Cloud sites use servers for heavy jobs, for example exact Word layout and AI. MeePDF trades some of that for privacy. Each tool page states plainly where results are simpler, for example PDF to Word keeps text, headings, lists and tables but not exact layout.'],
     ['Can I use it on my phone?', 'Yes. The layout adapts to phones and tablets, and you can take pictures with the camera in Scan to PDF.'],
   ];
+  const stats: [string, string][] = [[String(TOOLS.length), 'tools in one place'], ['0', 'files uploaded'], ['0', 'accounts needed'], ['100%', 'free, no watermark']];
+  const know: [string, string, string[]][] = [
+    ['Works best for', 'check', ['Merging, splitting, rotating, cropping and reordering pages', 'Compressing pictures, protecting and unlocking files', 'Signing, filling forms, redacting and annotating', 'Turning images into PDF and PDF pages into pictures', 'Reading scans with OCR (English works offline)']],
+    ['Simpler than the big cloud sites', 'info', ['PDF to Word, PowerPoint and Excel keep text, headings, lists and tables, not the exact page layout', 'Word, PowerPoint and Excel to PDF read .docx, .pptx and .xlsx, and skip charts, themes and headers', 'PDF to PDF/A sets the archive markers but is not validator certified']],
+    ['Not part of MeePDF', 'x', ['Asking other people to sign through email, which needs a server', 'Cloud AI that rewrites or translates with a large model (translation uses your browser when it offers one)', 'Accounts, history and storage, because nothing is kept']],
+  ];
+  const mark = (k: string) => svgIcon(k === 'check' ? '<path d="M5 12l4 4 10-10"/>' : k === 'x' ? '<path d="M7 7l10 10M17 7L7 17"/>' : '<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16v.5"/>', 18);
   return h('div.landing',
     hero(),
-    h('section.wrap.lsec', h('div.lhead', h('h2', 'Most used tools'), h('a', { href: '#/tools' }, 'See all')), h('div.popgrid', ...POPULAR.map(toolCard))),
-    h('section.lband', h('div.wrap', h('h2.center', 'Why people use MeePDF'), h('div.feats', ...feats.map(([g, t, p]) => h('div.feat', h('div.ico', svgIcon(g, 24)), h('h3', t), h('p', p)))))),
-    h('section.wrap.lsec', h('h2.center', 'Everything, sorted'), h('div.catgrid', ...cats.map((c) => {
-      const ts = TOOLS.filter((t) => t.cat === c.id);
-      return h('a.catcard', { href: `#/tools/${c.id}` }, h('h3', c.name), h('p', ts.slice(0, 4).map((t) => t.name).join(', ') + (ts.length > 4 ? ` and ${ts.length - 4} more` : '')), h('span.count', `${ts.length} tools`));
-    }))),
-    h('section.lband', h('div.wrap', h('h2.center', 'How it works'), h('ol.steps',
+    h('section.stats', h('div.wrap.statgrid', ...stats.map(([n, l]) => h('div.stat', h('b', n), h('span', l))))),
+    h('section.wrap.lsec', h('h2', 'What do you want to do?'), h('p.lsub', 'Start from the job, not the tool name. Each card opens the right tool.'),
+      h('div.intents', ...INTENTS.map(([id, t, d, g]) => h('a.intent', { href: `#/tool/${id}` }, h('div.ico', svgIcon(g, 24)), h('div', h('h3', t), h('p', d)))))),
+    h('section.wrap.lsec', { id: 'all-tools' }, h('h2', `All ${TOOLS.length} tools`), h('p.lsub', 'Search by name or filter by group. Tools marked Limits explain on their page what is simpler than the cloud sites.'), toolBrowser()),
+    h('section.lband', h('div.wrap', h('h2', 'Why people use MeePDF'), h('div.feats', ...feats.map(([g, t, p]) => h('div.feat', h('div.ico', svgIcon(g, 24)), h('h3', t), h('p', p)))))),
+    h('section.wrap.lsec', h('h2', 'How it works'), h('ol.steps',
       h('li', h('b', 'Choose a tool'), h('p', 'Pick what you need, such as Merge, Compress or Sign.')),
-      h('li', h('b', 'Add your files'), h('p', 'Drop them in or pick from your phone. They stay on your device.')),
-      h('li', h('b', 'Download the result'), h('p', 'Save the new file, or keep going and chain it into another tool.'))))),
-    h('section.wrap.lsec.narrow', h('h2.center', 'Questions'), ...faq.map(([q, a]) => h('details.faq', h('summary', q), h('p', a)))),
-    h('section.wrap.lsec', h('div.ctaband', h('h2', 'Ready when you are'), h('p', 'Open any tool and get it done in a few seconds.'), h('a.btn.big.inline', { href: '#/tools' }, 'Browse all tools'))));
+      h('li', h('b', 'Add your files'), h('p', 'Drop them in or pick them from your phone. They stay on your device.')),
+      h('li', h('b', 'Download the result'), h('p', 'Save the new file, or keep going and send it straight into another tool.')))),
+    h('section.lband', h('div.wrap', h('h2', 'Good to know, said plainly'), h('p.lsub', 'MeePDF trades a little polish in a few conversions for complete privacy. Here is where.'),
+      h('div.know', ...know.map(([t, k, items]) => h('div.kcard', h('h3', t), h('ul', ...items.map((i) => h('li.k-' + k, mark(k), h('span', i))))))))),
+    h('section.wrap.lsec.narrow', h('h2', 'Questions'), ...faq.map(([q, a]) => h('details.faq', h('summary', q), h('p', a)))),
+    h('section.wrap.lsec', h('div.ctaband', h('h2', 'Ready when you are'), h('p', 'Open any tool and get it done in a few seconds.'), h('button.btn.big.inline', { onclick: () => document.getElementById('all-tools')?.scrollIntoView({ behavior: 'smooth' }) }, 'Choose a tool'))));
 }

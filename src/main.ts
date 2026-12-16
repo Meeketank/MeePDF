@@ -1,18 +1,17 @@
 import '@fontsource-variable/inter';
 import './style.css';
 import { MAKER, MEE_APPS } from './apps';
-import { byId, CATS, TOOLS } from './tools/registry';
-import type { Cat, Tool } from './tools/types';
+import { byId, TOOLS } from './tools/registry';
+import type { Tool } from './tools/types';
 import { h, svgIcon, toast } from './ui/dom';
 import { handoff } from './ui/shared';
 import * as core from './core/pdf';
 import { mountToolPage } from './ui/toolpage';
 import { landing } from './ui/landing';
+import { toolBrowser } from './ui/browser';
 
 const app = document.getElementById('app')!;
 const root = h('main#main');
-let cat: Cat | 'all' = 'all';
-let query = '';
 let cleanup: unknown;
 
 const theme = localStorage.getItem('meepdf.theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -43,40 +42,15 @@ export function goto(id: string, files?: File[]) {
 
 function toolsHome(c?: string) {
   root.innerHTML = '';
-  if (c && CATS.some((x) => x.id === c)) cat = c as Cat;
-  const q = h('input.search', { type: 'search', placeholder: 'Search tools, for example "merge" or "word"', 'aria-label': 'Search tools', value: query, oninput: (e: Event) => { query = (e.target as HTMLInputElement).value; draw(); } });
-  const tabs = h('div.tabs.cats', { role: 'tablist' });
-  const grid = h('div.grid');
-  const draw = () => {
-    tabs.innerHTML = '';
-    for (const c of CATS) tabs.append(h('button.tab' + (cat === c.id ? '.on' : ''), { role: 'tab', 'aria-selected': cat === c.id, onclick: () => { cat = c.id; draw(); } }, c.name));
-    grid.innerHTML = '';
-    const ql = query.trim().toLowerCase();
-    const list = TOOLS.filter((t) => (cat === 'all' || t.cat === cat) && (!ql || `${t.name} ${t.desc}`.toLowerCase().includes(ql)));
-    list.forEach((t, i) => { const c = card(t); c.style.setProperty('--i', String(Math.min(i, 14))); grid.append(c); });
-    if (!list.length) grid.append(h('p.muted', 'No tool matches that. Try another word.'));
-  };
-  root.append(h('section.hero', h('div.wrap',
-    h('h1', 'All PDF tools'),
-    h('p', 'Pick a tool. Everything runs on your device.'),
-    q)),
-    h('section.wrap.toolsec', tabs, grid));
-  draw();
+  root.append(h('section.hero', h('div.wrap', h('h1', 'All PDF tools'), h('p', 'Pick a tool. Everything runs on your device.'))), h('section.wrap.toolsec', toolBrowser(c)));
   document.title = 'All tools | MeePDF';
 }
 
 function home() {
   root.innerHTML = '';
   root.append(landing());
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
-  root.querySelectorAll('.lsec, .lband').forEach((n) => { n.classList.add('rv'); io.observe(n); });
   document.title = 'MeePDF, free PDF tools that stay on your device';
 }
-
-const card = (t: Tool) => h('a.card', { href: `#/tool/${t.id}` },
-  h('div.ico', svgIcon(t.glyph.includes('<rect x="5"') && t.id === 'x' ? '' : `<path d="M8 3h6l4 4v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" opacity=".35"/>${t.glyph}`, 28)),
-  h('div.ct', h('h3', t.name), h('p', t.desc)),
-  t.partial ? h('span.badge', { title: t.partial }, 'Limits') : null);
 
 function toolPage(t: Tool) {
   root.innerHTML = '';
