@@ -1,3 +1,4 @@
+import { pathOf } from '../seo';
 import { TOOLS } from '../tools/registry';
 import { toolBrowser } from './browser';
 import { h, svgIcon } from './dom';
@@ -18,7 +19,7 @@ const hero = () => h('section.lhero', h('div.wrap.lgrid',
     h('span.eyebrow', 'Free. Private. No sign-up.'),
     h('h1', 'PDF tools that stay on your device'),
     h('p', 'Merge, split, compress, convert, edit, sign and scan. MeePDF does the work inside your browser, so your documents are never uploaded anywhere.'),
-    h('div.cta', h('button.btn.big.inline', { onclick: () => document.getElementById('all-tools')?.scrollIntoView({ behavior: 'smooth' }) }, 'Browse all tools'), h('a.btn.ghost.big.inline', { href: '#/tool/merge' }, 'Merge PDF')),
+    h('div.cta', h('button.btn.big.inline', { onclick: () => document.getElementById('all-tools')?.scrollIntoView({ behavior: 'smooth' }) }, 'Browse all tools'), h('a.btn.ghost.big.inline', { href: '/merge-pdf' }, 'Merge PDF')),
     h('ul.trust', ...['No uploads', 'No watermark', 'No file limits', 'Works offline'].map((t) => h('li', svgIcon('<path d="M5 12l4 4 10-10"/>', 16), t)))),
   h('div.lart', art())));
 
@@ -58,7 +59,7 @@ export function landing(): HTMLElement {
     hero(),
     h('section.stats', h('div.wrap.statgrid', ...stats.map(([n, l]) => h('div.stat', h('b', n), h('span', l))))),
     h('section.wrap.lsec', h('h2', 'What do you want to do?'), h('p.lsub', 'Start from the job, not the tool name. Each card opens the right tool.'),
-      h('div.intents', ...INTENTS.map(([id, t, d, g]) => h('a.intent', { href: `#/tool/${id}` }, h('div.ico', svgIcon(g, 24)), h('div', h('h3', t), h('p', d)))))),
+      h('div.intents', ...INTENTS.map(([id, t, d, g]) => h('a.intent', { href: pathOf(id) }, h('div.ico', svgIcon(g, 24)), h('div', h('h3', t), h('p', d)))))),
     h('section.wrap.lsec', { id: 'all-tools' }, h('h2', `All ${TOOLS.length} tools`), h('p.lsub', 'Search by name or filter by group. Tools marked Limits explain on their page what is simpler than the cloud sites.'), toolBrowser()),
     h('section.lband', h('div.wrap', h('h2', 'Why people use MeePDF'), h('div.feats', ...feats.map(([g, t, p]) => h('div.feat', h('div.ico', svgIcon(g, 24)), h('h3', t), h('p', p)))))),
     h('section.wrap.lsec', h('h2', 'How it works'), h('ol.steps',

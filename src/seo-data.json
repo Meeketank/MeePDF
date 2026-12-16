@@ -1,0 +1,876 @@
+[
+ {
+  "id": "merge",
+  "slug": "merge-pdf",
+  "title": "Merge PDF Online Free: Combine PDF Files in Seconds",
+  "desc": "Combine several PDF files into one document, free. Drag to reorder, no upload, no watermark, no sign-in. Works on your phone and computer.",
+  "kw": "merge PDF, combine PDF, join PDF files",
+  "steps": [
+   "Add two or more PDF files, or drop them on the page.",
+   "Drag the files into the order you want.",
+   "Press Merge PDF and download the combined file."
+  ],
+  "faq": [
+   [
+    "Is merging PDFs here really free?",
+    "Yes. There is no limit, no watermark and no account."
+   ],
+   [
+    "Are my files uploaded?",
+    "No. The merge runs inside your browser, so the files stay on your device."
+   ],
+   [
+    "Can I reorder the files?",
+    "Yes. Drag them in the list before you merge."
+   ]
+  ],
+  "rel": [
+   "split",
+   "organize",
+   "compress"
+  ]
+ },
+ {
+  "id": "split",
+  "slug": "split-pdf",
+  "title": "Split PDF Online Free: Separate Pages or Ranges",
+  "desc": "Split a PDF into several files by page range, by every N pages, or into single pages. Free, private and done in your browser.",
+  "kw": "split PDF, separate PDF pages, divide PDF",
+  "steps": [
+   "Add the PDF you want to split.",
+   "Choose page ranges, every N pages, or single pages.",
+   "Press Split PDF and download a ZIP with the parts."
+  ],
+  "faq": [
+   [
+    "Can I split into single pages?",
+    "Yes. Use \"every N pages\" with N set to 1."
+   ],
+   [
+    "How do I pick page ranges?",
+    "Type them like 1-3, 5, 8-. Each range becomes its own file."
+   ]
+  ],
+  "rel": [
+   "extract",
+   "remove",
+   "merge"
+  ]
+ },
+ {
+  "id": "remove",
+  "slug": "remove-pages-from-pdf",
+  "title": "Remove Pages from PDF Online Free",
+  "desc": "Delete unwanted pages from a PDF in seconds. Type the page numbers, download the cleaned file. Free and private, nothing is uploaded.",
+  "kw": "remove pages from PDF, delete PDF pages",
+  "steps": [
+   "Add your PDF.",
+   "Type the pages to delete, for example 2, 4-6.",
+   "Press Remove pages and download the new PDF."
+  ],
+  "faq": [
+   [
+    "Does it change the other pages?",
+    "No. The remaining pages are copied as they are."
+   ],
+   [
+    "Can I undo it?",
+    "Your original file is never touched, so you always keep it."
+   ]
+  ],
+  "rel": [
+   "extract",
+   "organize",
+   "split"
+  ]
+ },
+ {
+  "id": "extract",
+  "slug": "extract-pages-from-pdf",
+  "title": "Extract Pages from PDF Online Free",
+  "desc": "Pull selected pages out of a PDF into a new file, in the order you type them. Free, runs in your browser, no upload.",
+  "kw": "extract pages from PDF, save selected PDF pages",
+  "steps": [
+   "Add your PDF.",
+   "Type the pages to keep, for example 1, 3-5.",
+   "Press Extract pages and download the new PDF."
+  ],
+  "faq": [
+   [
+    "Is the page order kept?",
+    "Yes. Pages come out in the order you typed them."
+   ],
+   [
+    "What is the difference from Split?",
+    "Extract makes one new file from the pages you pick. Split makes many files."
+   ]
+  ],
+  "rel": [
+   "split",
+   "remove",
+   "organize"
+  ]
+ },
+ {
+  "id": "organize",
+  "slug": "organize-pdf",
+  "title": "Organize PDF: Reorder, Rotate and Delete Pages",
+  "desc": "See every page as a thumbnail, then drag to reorder, rotate, delete or add pages from other files. Free and private.",
+  "kw": "organize PDF, reorder PDF pages, rearrange PDF",
+  "steps": [
+   "Add one or more PDF files.",
+   "Drag pages into place, rotate or delete them.",
+   "Press Save and download the new PDF."
+  ],
+  "faq": [
+   [
+    "Can I add pages from another PDF?",
+    "Yes. Add more files and drag their pages in."
+   ],
+   [
+    "Is there a page limit?",
+    "No fixed limit. Very large files depend on your device memory."
+   ]
+  ],
+  "rel": [
+   "merge",
+   "rotate",
+   "remove"
+  ]
+ },
+ {
+  "id": "rotate",
+  "slug": "rotate-pdf",
+  "title": "Rotate PDF Pages Online Free",
+  "desc": "Turn PDF pages 90, 180 or 270 degrees. Rotate all pages, odd or even pages, or a custom range. Free, private, no upload.",
+  "kw": "rotate PDF, turn PDF pages, flip PDF",
+  "steps": [
+   "Add one or more PDFs.",
+   "Pick the angle and which pages to turn.",
+   "Press Rotate PDF and download the result."
+  ],
+  "faq": [
+   [
+    "Does rotating reduce quality?",
+    "No. Only the page rotation flag changes, the content is untouched."
+   ],
+   [
+    "Can I rotate only some pages?",
+    "Yes. Choose odd, even or a custom range."
+   ]
+  ],
+  "rel": [
+   "organize",
+   "crop",
+   "pagenumbers"
+  ]
+ },
+ {
+  "id": "pagenumbers",
+  "slug": "add-page-numbers-to-pdf",
+  "title": "Add Page Numbers to PDF Online Free",
+  "desc": "Number the pages of a PDF. Choose position, format, font, first number and which pages. Free, private, runs in your browser.",
+  "kw": "add page numbers to PDF, number PDF pages",
+  "steps": [
+   "Add your PDF.",
+   "Choose position, style and the first number.",
+   "Press Add page numbers and download the PDF."
+  ],
+  "faq": [
+   [
+    "Can I write \"Page 1 of 10\"?",
+    "Yes. Pick that format in the options."
+   ],
+   [
+    "Can I skip the cover page?",
+    "Yes. Choose the pages to number."
+   ]
+  ],
+  "rel": [
+   "watermark",
+   "organize",
+   "edit"
+  ]
+ },
+ {
+  "id": "watermark",
+  "slug": "add-watermark-to-pdf",
+  "title": "Add Watermark to PDF Online Free",
+  "desc": "Stamp text or an image on every page of a PDF. Control size, colour, opacity, rotation and position. Free, no sign-in.",
+  "kw": "watermark PDF, add watermark to PDF, stamp PDF",
+  "steps": [
+   "Add your PDF.",
+   "Type your text or choose an image, then set position and opacity.",
+   "Press Add watermark and download the PDF."
+  ],
+  "faq": [
+   [
+    "Can I use an image logo?",
+    "Yes. Pick Image and upload a PNG or JPG."
+   ],
+   [
+    "Can it sit behind the text?",
+    "Yes. Choose the \"below content\" layer option."
+   ]
+  ],
+  "rel": [
+   "pagenumbers",
+   "protect",
+   "edit"
+  ]
+ },
+ {
+  "id": "compress",
+  "slug": "compress-pdf",
+  "title": "Compress PDF Online Free: Reduce PDF File Size",
+  "desc": "Make a PDF smaller for email or upload. Choose low, recommended or high compression. Free, private, nothing leaves your device.",
+  "kw": "compress PDF, reduce PDF size, shrink PDF",
+  "steps": [
+   "Add your PDF.",
+   "Pick a compression level.",
+   "Press Compress PDF and download the smaller file."
+  ],
+  "faq": [
+   [
+    "How much smaller will it be?",
+    "It depends on the images inside. Scanned or photo-heavy files shrink the most."
+   ],
+   [
+    "Will the text stay sharp?",
+    "Yes at the recommended level. High compression lowers image quality."
+   ]
+  ],
+  "rel": [
+   "merge",
+   "split",
+   "pdf2jpg"
+  ]
+ },
+ {
+  "id": "protect",
+  "slug": "protect-pdf",
+  "title": "Protect PDF with a Password Online Free",
+  "desc": "Add a password to a PDF so only people with it can open the file. Encryption runs in your browser, so the file is never uploaded.",
+  "kw": "password protect PDF, encrypt PDF, lock PDF",
+  "steps": [
+   "Add your PDF.",
+   "Type a password and confirm it.",
+   "Press Protect PDF and download the locked file."
+  ],
+  "faq": [
+   [
+    "Which encryption is used?",
+    "Standard PDF encryption done locally with qpdf."
+   ],
+   [
+    "Can you recover a lost password?",
+    "No. Keep the password safe, nobody can reset it for you."
+   ]
+  ],
+  "rel": [
+   "unlock",
+   "sign",
+   "redact"
+  ]
+ },
+ {
+  "id": "unlock",
+  "slug": "unlock-pdf",
+  "title": "Unlock PDF: Remove a PDF Password Online Free",
+  "desc": "Remove the password from a PDF you own and can open. Free, private, done in your browser.",
+  "kw": "unlock PDF, remove PDF password, decrypt PDF",
+  "steps": [
+   "Add the protected PDF.",
+   "Type its current password.",
+   "Press Unlock PDF and download the open file."
+  ],
+  "faq": [
+   [
+    "Can it crack an unknown password?",
+    "No. You must know the current password."
+   ],
+   [
+    "Is my password sent anywhere?",
+    "No. Everything happens on your device."
+   ]
+  ],
+  "rel": [
+   "protect",
+   "repair",
+   "compress"
+  ]
+ },
+ {
+  "id": "repair",
+  "slug": "repair-pdf",
+  "title": "Repair PDF Online Free: Fix a Corrupted PDF",
+  "desc": "Try to recover a damaged PDF that will not open. Rebuilds the file structure in your browser, no upload.",
+  "kw": "repair PDF, fix corrupted PDF, recover PDF",
+  "steps": [
+   "Add the damaged PDF.",
+   "Press Repair PDF.",
+   "Download the rebuilt file and check it opens."
+  ],
+  "faq": [
+   [
+    "Will it always work?",
+    "No. It fixes broken file structure. A file that is cut off or empty cannot be recovered."
+   ],
+   [
+    "Is my file uploaded?",
+    "No."
+   ]
+  ],
+  "rel": [
+   "unlock",
+   "compress",
+   "pdfa"
+  ]
+ },
+ {
+  "id": "pdfa",
+  "slug": "pdf-to-pdfa",
+  "title": "Convert PDF to PDF/A Online",
+  "desc": "Mark a PDF as PDF/A for archiving. This tool sets the PDF/A metadata only and does not embed fonts or colour profiles.",
+  "kw": "PDF to PDF/A, PDF/A converter",
+  "steps": [
+   "Add your PDF.",
+   "Pick the PDF/A level.",
+   "Press Convert and download the file."
+  ],
+  "faq": [
+   [
+    "Is it fully validated PDF/A?",
+    "Not always. It adds PDF/A metadata only, so a strict validator may still object."
+   ]
+  ],
+  "rel": [
+   "repair",
+   "compress",
+   "ocr"
+  ]
+ },
+ {
+  "id": "jpg2pdf",
+  "slug": "jpg-to-pdf",
+  "title": "JPG to PDF Converter: Images to PDF Free",
+  "desc": "Turn JPG, PNG, WebP and other images into one PDF. Choose page size, orientation and margin. Free, private, no upload.",
+  "kw": "JPG to PDF, image to PDF, PNG to PDF",
+  "steps": [
+   "Add your images.",
+   "Drag them into order and choose page size.",
+   "Press Convert to PDF and download the PDF."
+  ],
+  "faq": [
+   [
+    "Can I make one PDF from many images?",
+    "Yes. Keep \"Merge all images\" ticked."
+   ],
+   [
+    "Which formats work?",
+    "JPG, PNG, WebP, GIF and BMP."
+   ]
+  ],
+  "rel": [
+   "scan",
+   "pdf2jpg",
+   "merge"
+  ]
+ },
+ {
+  "id": "pdf2jpg",
+  "slug": "pdf-to-jpg",
+  "title": "PDF to JPG Converter: Save PDF Pages as Images",
+  "desc": "Convert every PDF page to JPG or PNG, or pull out the images inside it. Free, private, done in your browser.",
+  "kw": "PDF to JPG, PDF to PNG, PDF to image",
+  "steps": [
+   "Add your PDF.",
+   "Choose JPG or PNG and the quality.",
+   "Press Convert and download a ZIP of images."
+  ],
+  "faq": [
+   [
+    "Can I get only the embedded pictures?",
+    "Yes. Pick \"Extract images\"."
+   ],
+   [
+    "Which quality should I choose?",
+    "150 dpi is good for screens. Use 300 dpi for print."
+   ]
+  ],
+  "rel": [
+   "jpg2pdf",
+   "compress",
+   "pdf2ppt"
+  ]
+ },
+ {
+  "id": "pdf2word",
+  "slug": "pdf-to-word",
+  "title": "PDF to Word Converter Free: PDF to DOCX",
+  "desc": "Convert a PDF to an editable Word document. Keeps headings, lists, tables and images, and can read scanned pages with OCR. Free and private.",
+  "kw": "PDF to Word, PDF to DOCX, convert PDF to Word",
+  "steps": [
+   "Add your PDF.",
+   "Choose how scanned pages should be handled.",
+   "Press Convert and download the .docx file."
+  ],
+  "faq": [
+   [
+    "Will the layout match exactly?",
+    "No. Text, headings, lists and tables are rebuilt, but complex layouts may differ."
+   ],
+   [
+    "Does it read scanned PDFs?",
+    "Yes. Pages without text are read with OCR in English."
+   ]
+  ],
+  "rel": [
+   "word2pdf",
+   "ocr",
+   "pdf2excel"
+  ]
+ },
+ {
+  "id": "pdf2ppt",
+  "slug": "pdf-to-powerpoint",
+  "title": "PDF to PowerPoint Converter Free: PDF to PPTX",
+  "desc": "Turn each PDF page into a slide, as editable text or as a page image. Free, private, no upload.",
+  "kw": "PDF to PowerPoint, PDF to PPT, PDF to PPTX",
+  "steps": [
+   "Add your PDF.",
+   "Choose editable text boxes or page images.",
+   "Press Convert and download the .pptx file."
+  ],
+  "faq": [
+   [
+    "Is the text editable?",
+    "Yes in the text mode. Use image mode to keep the exact look."
+   ]
+  ],
+  "rel": [
+   "ppt2pdf",
+   "pdf2word",
+   "pdf2jpg"
+  ]
+ },
+ {
+  "id": "pdf2excel",
+  "slug": "pdf-to-excel",
+  "title": "PDF to Excel Converter Free: PDF to XLSX",
+  "desc": "Pull tables out of a PDF into an Excel workbook. Numbers stay numbers. Free, private, runs in your browser.",
+  "kw": "PDF to Excel, PDF to XLSX, extract table from PDF",
+  "steps": [
+   "Add your PDF.",
+   "Choose one sheet per page or everything on one sheet.",
+   "Press Convert and download the .xlsx file."
+  ],
+  "faq": [
+   [
+    "Does it find tables in scans?",
+    "Not unless you OCR the file first."
+   ],
+   [
+    "Are numbers real numbers?",
+    "Yes. Numeric cells are written as numbers."
+   ]
+  ],
+  "rel": [
+   "excel2pdf",
+   "pdf2word",
+   "ocr"
+  ]
+ },
+ {
+  "id": "pdf2md",
+  "slug": "pdf-to-markdown",
+  "title": "PDF to Markdown Converter Free",
+  "desc": "Convert a PDF to Markdown with headings, lists, links and tables. Free, private, nothing is uploaded.",
+  "kw": "PDF to Markdown, PDF to MD",
+  "steps": [
+   "Add your PDF.",
+   "Choose whether to mark page breaks.",
+   "Press Convert and download the .md file."
+  ],
+  "faq": [
+   [
+    "Are tables kept?",
+    "Yes, as Markdown pipe tables."
+   ]
+  ],
+  "rel": [
+   "pdf2word",
+   "summarize",
+   "ocr"
+  ]
+ },
+ {
+  "id": "word2pdf",
+  "slug": "word-to-pdf",
+  "title": "Word to PDF Converter Free: DOCX to PDF",
+  "desc": "Convert a Word .docx file to PDF in your browser. Choose page size and orientation. No upload, no watermark.",
+  "kw": "Word to PDF, DOCX to PDF, convert Word to PDF",
+  "steps": [
+   "Add your .docx file.",
+   "Pick the page size and orientation.",
+   "Press Convert and download the PDF."
+  ],
+  "faq": [
+   [
+    "Will it look exactly like Word?",
+    "Close for normal documents. Complex layouts and special fonts may differ a little."
+   ],
+   [
+    "Does it accept .doc?",
+    "No. Save the file as .docx first."
+   ]
+  ],
+  "rel": [
+   "pdf2word",
+   "excel2pdf",
+   "ppt2pdf"
+  ]
+ },
+ {
+  "id": "excel2pdf",
+  "slug": "excel-to-pdf",
+  "title": "Excel to PDF Converter Free: XLSX to PDF",
+  "desc": "Turn an Excel workbook into a PDF, one table per sheet. Free, private, no upload.",
+  "kw": "Excel to PDF, XLSX to PDF, convert spreadsheet to PDF",
+  "steps": [
+   "Add your .xlsx file.",
+   "Choose page size and orientation.",
+   "Press Convert and download the PDF."
+  ],
+  "faq": [
+   [
+    "Are charts included?",
+    "Charts are not drawn. Cell values and text are."
+   ]
+  ],
+  "rel": [
+   "pdf2excel",
+   "word2pdf",
+   "ppt2pdf"
+  ]
+ },
+ {
+  "id": "ppt2pdf",
+  "slug": "powerpoint-to-pdf",
+  "title": "PowerPoint to PDF Converter Free: PPTX to PDF",
+  "desc": "Convert a .pptx presentation to PDF, one slide per page. Free, private, done in your browser.",
+  "kw": "PowerPoint to PDF, PPTX to PDF, PPT to PDF",
+  "steps": [
+   "Add your .pptx file.",
+   "Choose the page size.",
+   "Press Convert and download the PDF."
+  ],
+  "faq": [
+   [
+    "Are animations kept?",
+    "No. Each slide becomes a still page."
+   ]
+  ],
+  "rel": [
+   "pdf2ppt",
+   "word2pdf",
+   "excel2pdf"
+  ]
+ },
+ {
+  "id": "html2pdf",
+  "slug": "html-to-pdf",
+  "title": "HTML to PDF Converter Free",
+  "desc": "Convert an HTML file or pasted HTML into a PDF. Free, private, runs in your browser.",
+  "kw": "HTML to PDF, webpage to PDF",
+  "steps": [
+   "Add an .html file or paste your HTML.",
+   "Choose page size and margins.",
+   "Press Convert and download the PDF."
+  ],
+  "faq": [
+   [
+    "Does it run scripts or load a live URL?",
+    "No. It lays out static HTML and CSS you provide."
+   ]
+  ],
+  "rel": [
+   "word2pdf",
+   "jpg2pdf",
+   "pdf2md"
+  ]
+ },
+ {
+  "id": "ocr",
+  "slug": "ocr-pdf",
+  "title": "OCR PDF Online Free: Make Scanned PDF Searchable",
+  "desc": "Run OCR on scanned PDFs and images to get a searchable PDF or plain text. English works offline, other languages download on demand. Free.",
+  "kw": "OCR PDF, scanned PDF to text, searchable PDF",
+  "steps": [
+   "Add a scanned PDF or image.",
+   "Pick the language and the result type.",
+   "Press Run OCR and download the searchable PDF or text."
+  ],
+  "faq": [
+   [
+    "Which languages are supported?",
+    "English is built in. Other languages download once when you pick them."
+   ],
+   [
+    "Is my scan uploaded?",
+    "No. OCR runs on your device."
+   ]
+  ],
+  "rel": [
+   "pdf2word",
+   "scan",
+   "compress"
+  ]
+ },
+ {
+  "id": "summarize",
+  "slug": "summarize-pdf",
+  "title": "PDF Summarizer: Summarize a PDF Free",
+  "desc": "Get a short summary of a PDF or text file, built from its most important sentences. No account, no upload.",
+  "kw": "summarize PDF, PDF summary, PDF summarizer",
+  "steps": [
+   "Add your PDF or text file.",
+   "Choose short, medium or long.",
+   "Press Summarize and read or download the result."
+  ],
+  "faq": [
+   [
+    "Is it written by an AI model?",
+    "No. It picks the key sentences from your text, so it never invents facts."
+   ]
+  ],
+  "rel": [
+   "translate",
+   "pdf2md",
+   "ocr"
+  ]
+ },
+ {
+  "id": "translate",
+  "slug": "translate-pdf",
+  "title": "Translate PDF Online Free",
+  "desc": "Translate the text of a PDF into another language using your browser built-in translator. Needs a recent Chrome. Nothing is uploaded.",
+  "kw": "translate PDF, PDF translator",
+  "steps": [
+   "Add your PDF.",
+   "Pick the source and target language.",
+   "Press Translate and download the result."
+  ],
+  "faq": [
+   [
+    "Why does it say not available?",
+    "It needs Chrome 138 or newer with the built-in Translator. Other browsers cannot run it yet."
+   ]
+  ],
+  "rel": [
+   "summarize",
+   "ocr",
+   "pdf2word"
+  ]
+ },
+ {
+  "id": "edit",
+  "slug": "edit-pdf",
+  "title": "Edit PDF Online Free: Add Text, Images and Shapes",
+  "desc": "Add text, images, shapes and drawings to a PDF page. Free editor in your browser, no upload, no watermark.",
+  "kw": "edit PDF, PDF editor, add text to PDF",
+  "steps": [
+   "Add your PDF.",
+   "Pick a tool, then click the page to add text, images or shapes.",
+   "Press Save and download the edited PDF."
+  ],
+  "faq": [
+   [
+    "Can I change the existing text?",
+    "No. You can add new items and cover old ones, but original text is not reflowed."
+   ],
+   [
+    "Does it work on a phone?",
+    "Yes. Tap to place items and drag to move them."
+   ]
+  ],
+  "rel": [
+   "sign",
+   "redact",
+   "forms"
+  ]
+ },
+ {
+  "id": "sign",
+  "slug": "sign-pdf",
+  "title": "Sign PDF Online Free: Draw, Type or Upload a Signature",
+  "desc": "Add your signature to a PDF. Draw, type or upload it, place it anywhere and add the date. Free and private.",
+  "kw": "sign PDF, e-sign PDF, add signature to PDF",
+  "steps": [
+   "Add your PDF.",
+   "Create your signature and place it on the page.",
+   "Press Save and download the signed PDF."
+  ],
+  "faq": [
+   [
+    "Is it a legally binding digital signature?",
+    "It places a visible signature image. It is not a certificate based digital signature."
+   ],
+   [
+    "Can I save my signature?",
+    "Yes. It is stored only in your own browser."
+   ]
+  ],
+  "rel": [
+   "edit",
+   "forms",
+   "protect"
+  ]
+ },
+ {
+  "id": "redact",
+  "slug": "redact-pdf",
+  "title": "Redact PDF Online Free: Permanently Remove Text",
+  "desc": "Black out sensitive text or areas. Affected pages are flattened so the hidden text is truly removed. Free and private.",
+  "kw": "redact PDF, black out PDF, remove text from PDF",
+  "steps": [
+   "Add your PDF.",
+   "Draw boxes over what must be hidden.",
+   "Press Apply and download the redacted PDF."
+  ],
+  "faq": [
+   [
+    "Is the hidden text really gone?",
+    "Yes. Redacted pages are turned into images, so the text cannot be copied."
+   ],
+   [
+    "Will those pages stay searchable?",
+    "No. Redacted pages become images."
+   ]
+  ],
+  "rel": [
+   "protect",
+   "edit",
+   "crop"
+  ]
+ },
+ {
+  "id": "crop",
+  "slug": "crop-pdf",
+  "title": "Crop PDF Online Free",
+  "desc": "Trim PDF margins or keep only a selected area. Free, private, runs in your browser.",
+  "kw": "crop PDF, trim PDF margins",
+  "steps": [
+   "Add your PDF.",
+   "Drag the crop box on the page.",
+   "Press Apply and download the cropped PDF."
+  ],
+  "faq": [
+   [
+    "Can I crop all pages the same way?",
+    "Yes. Apply the box to all pages."
+   ]
+  ],
+  "rel": [
+   "rotate",
+   "edit",
+   "organize"
+  ]
+ },
+ {
+  "id": "forms",
+  "slug": "fill-pdf-form",
+  "title": "Fill PDF Form Online Free",
+  "desc": "Fill in PDF form fields and tick checkboxes, or add new text fields and checkboxes. Free, private, no upload.",
+  "kw": "fill PDF form, fillable PDF, PDF form filler",
+  "steps": [
+   "Add your PDF form.",
+   "Click the fields to type or tick them.",
+   "Press Save and download the filled PDF."
+  ],
+  "faq": [
+   [
+    "Does it find existing fields?",
+    "Yes. Real form fields are listed and can be filled."
+   ],
+   [
+    "Can I make a fillable form?",
+    "Yes. Add text fields and checkboxes, then save."
+   ]
+  ],
+  "rel": [
+   "sign",
+   "edit",
+   "redact"
+  ]
+ },
+ {
+  "id": "compare",
+  "slug": "compare-pdf",
+  "title": "Compare PDF Files Online Free",
+  "desc": "See the words that were added or removed between two PDF versions. Free, private, runs in your browser.",
+  "kw": "compare PDF, PDF diff, compare two PDF files",
+  "steps": [
+   "Add the old and new PDF.",
+   "Press Compare.",
+   "Read the added and removed words."
+  ],
+  "faq": [
+   [
+    "Does it compare layout?",
+    "No. It compares the text only."
+   ]
+  ],
+  "rel": [
+   "edit",
+   "summarize",
+   "merge"
+  ]
+ },
+ {
+  "id": "scan",
+  "slug": "scan-to-pdf",
+  "title": "Scan to PDF: Phone Camera to PDF Free",
+  "desc": "Photograph pages with your phone or computer camera and save them as one PDF. Free and private.",
+  "kw": "scan to PDF, camera to PDF, document scanner",
+  "steps": [
+   "Open the tool and take or add photos.",
+   "Reorder the pages.",
+   "Press Create PDF and download it."
+  ],
+  "faq": [
+   [
+    "Does it straighten the page?",
+    "Not automatically. Take the photo as flat as you can."
+   ]
+  ],
+  "rel": [
+   "jpg2pdf",
+   "ocr",
+   "compress"
+  ]
+ },
+ {
+  "id": "workflows",
+  "slug": "pdf-workflows",
+  "title": "PDF Workflows: Chain Several PDF Tools",
+  "desc": "Run several PDF tools in a row on one file, for example number the pages, then compress. Free and private.",
+  "kw": "PDF workflow, batch PDF tools, chain PDF tools",
+  "steps": [
+   "Add your PDF.",
+   "Pick the steps and set their options.",
+   "Press Run and download the result."
+  ],
+  "faq": [
+   [
+    "Which tools can I chain?",
+    "Thirteen tools such as split, rotate, page numbers, watermark, compress and OCR."
+   ]
+  ],
+  "rel": [
+   "merge",
+   "compress",
+   "pagenumbers"
+  ]
+ }
+]

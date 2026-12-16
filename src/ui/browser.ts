@@ -1,8 +1,9 @@
+import { pathOf } from '../seo';
 import { CATS, TOOLS } from '../tools/registry';
 import type { Cat, Tool } from '../tools/types';
 import { h, svgIcon } from './dom';
 
-export const toolCard = (t: Tool) => h('a.card', { href: `#/tool/${t.id}` },
+export const toolCard = (t: Tool) => h('a.card', { href: pathOf(t.id) },
   h('div.ico', svgIcon(`<path d="M8 3h6l4 4v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" opacity=".35"/>${t.glyph}`, 28)),
   h('div.ct', h('h3', t.name), h('p', t.desc)),
   t.partial ? h('span.badge', { title: t.partial }, 'Limits') : null);

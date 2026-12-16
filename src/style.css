@@ -339,3 +339,14 @@ main > * { animation: rise .4s ease both; }
 .sitem { flex: 0 0 76%; max-width: 300px; scroll-snap-align: start; display: flex; }
 .sitem .card { flex: 1; animation: none; }
 .sliders[hidden], .grid[hidden] { display: none; }
+
+/* how-to, FAQ, related (also written as static HTML for crawlers) */
+.seo{max-width:760px;margin:40px auto 0;padding:0 16px 24px}
+.seo h2{font-size:20px;margin:28px 0 12px;color:var(--text,#0f172a)}
+.seo ol{padding-left:22px;line-height:1.7}
+.seo details{border:1px solid var(--line,#e2e8f0);border-radius:10px;padding:12px 14px;margin:8px 0}
+.seo summary{cursor:pointer;font-weight:600}
+.seo details p{margin:8px 0 0;line-height:1.6}
+.seo .relt{display:flex;flex-wrap:wrap;gap:8px}
+.seo .relt a{border:1px solid var(--line,#e2e8f0);border-radius:999px;padding:6px 14px;text-decoration:none;color:inherit;font-weight:500}
+.seo .relt a:hover{border-color:#2563eb;color:#2563eb}
