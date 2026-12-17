@@ -64,6 +64,13 @@ const measure = (s: string, size: number, fam: 'r' | 's' | 'm', b: boolean, i: b
   mctx.font = `${i ? 'italic ' : ''}${b ? 'bold ' : ''}100px ${FAMS[fam]}`;
   return mctx.measureText(s).width * size / 100;
 };
+/** 'BAAAAA+CrimsonText-Italic' becomes 'Crimson Text'. */
+const faceName = (face?: string) => {
+  if (!face) return undefined;
+  let n = face.replace(/^[A-Z]{6}\+/, '').replace(/[-,](Regular|Bold|Italic|Oblique|BoldItalic|BoldOblique|Light|Medium|SemiBold|Black|Roman|Book|It)+.*$/i, '').replace(/(PS)?MT$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').trim();
+  if (/^(g_d\d|f\d|font)/i.test(n) || n.length < 3) n = '';
+  return n || undefined;
+};
 const SPACED = /^\S( \S)+$/;
 
 function runsOf(lines: TextLine[], spLines: TextLine[], table: Map<string, number>): LRun[] {
@@ -82,13 +89,14 @@ function runsOf(lines: TextLine[], spLines: TextLine[], table: Map<string, numbe
       if (gapOK && !t.startsWith(' ') && !(runs[runs.length - 1]?.text.endsWith(' '))) t = ' ' + t;
       const size = it.size ?? l.size, b = it.bold ?? l.bold, i = !!it.italic, font = it.fam ?? 'r';
       const sz = Math.round(size * 2) / 2;
+      const color = it.color && it.color !== '000000' ? it.color : undefined, face = faceName(it.face);
       const last = runs[runs.length - 1];
-      const use = spSet.has(l);
+      const use = spSet.has(l) && !face; // tracking is measured against Times/Arial/Courier only; a named real font is written as is
       const trk = use && singles ? (gaps.filter((g) => g < thr)[Math.floor(gaps.filter((g) => g < thr).length / 2)] ?? 0) : 0;
       const diff = use ? it.w - measure(t.trim() === t ? t : t.trim(), size, font, b, i) + trk * Math.max(1, t.trim().length) : 0;
       const cnt = use ? Math.max(1, t.trim().length) : 0;
-      if (last && last.b === b && last.i === i && last.size === sz && last.font === font) { last.text += t; last.dw += diff; last.n += cnt; }
-      else runs.push({ text: t, b, i, size: sz, font, dw: diff, n: cnt });
+      if (last && last.b === b && last.i === i && last.size === sz && last.font === font && last.color === color && last.face === face) { last.text += t; last.dw += diff; last.n += cnt; }
+      else runs.push({ text: t, b, i, size: sz, font, color, face, dw: diff, n: cnt });
       prevEnd = it.x + it.w;
     }
     if (li < lines.length - 1) {
@@ -99,7 +107,7 @@ function runsOf(lines: TextLine[], spLines: TextLine[], table: Map<string, numbe
   });
   const first = runs[0]; if (first) first.text = first.text.replace(/^\s+/, '');
   const last = runs[runs.length - 1]; if (last) last.text = last.text.replace(/\s+$/, '');
-  return runs.filter((r) => r.text).map(({ dw, n, ...r }) => { const sp = n ? Math.max(-1.5, Math.min(8, dw / n)) : Math.max(-1.5, Math.min(0.5, table.get(`${r.font}${r.size}${r.b ? 'b' : ''}${r.i ? 'i' : ''}`) ?? 0)); const sp2 = sp - (r.size ?? 12) * (n ? 0.01 : 0.024); return Math.abs(sp2) > 0.03 ? { ...r, sp: Math.round(sp2 * 100) / 100 } : r; });
+  return runs.filter((r) => r.text).map(({ dw, n, ...r }) => { if (r.face) return r; const sp = n ? Math.max(-1.5, Math.min(8, dw / n)) : Math.max(-1.5, Math.min(0.5, table.get(`${r.font}${r.size}${r.b ? 'b' : ''}${r.i ? 'i' : ''}`) ?? 0)); const sp2 = sp - (r.size ?? 12) * (n ? 0.01 : 0.024); return Math.abs(sp2) > 0.03 ? { ...r, sp: Math.round(sp2 * 100) / 100 } : r; });
 }
 
 export type PdfWordPage = { lines: TextLine[]; images: Placed[]; scan?: { canvas: HTMLCanvasElement } | { text: string } };
@@ -135,7 +143,7 @@ export function layoutDocument(pages: PageText[], imgs: Placed[][], keepPages: b
     const align: HF['align'] = Math.abs(c - pw / 2) < 8 ? 'center' : ref.x + ref.w > R - 4 && ref.x > mid ? 'right' : 'left';
     const it = ref.items[0];
     void which;
-    return { before: m ? t.slice(0, m.index) : t, after: m ? t.slice(m.index + m[0].length) : '', hasPage: !!m, align, size: Math.round(ref.size * 2) / 2, font: it?.fam ?? 'r', b: it?.bold, i: it?.italic, sp: rr[0]?.sp };
+    return { before: m ? t.slice(0, m.index) : t, after: m ? t.slice(m.index + m[0].length) : '', hasPage: !!m, align, size: Math.round(ref.size * 2) / 2, font: it?.fam ?? 'r', b: it?.bold, i: it?.italic, sp: rr[0]?.sp, color: rr[0]?.color, face: rr[0]?.face };
   };
   const header = mkHF(hdrRef, 'h'), footer = mkHF(ftrRef, 'f');
   const hdrDist = hdrRef ? Math.max(0, Math.round(hdrRef.y - hdrRef.size * 0.9)) : 30;

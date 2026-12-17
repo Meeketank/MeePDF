@@ -19,3 +19,11 @@ for (const [a, b] of pairs) {
   mkdirSync(b.replace(/\/[^/]+$/, ''), { recursive: true });
   cpSync(a, b, { recursive: true });
 }
+
+// Open fonts used to keep the look of Word files (metric twins of Arial, Times, Calibri, Cambria, Courier plus common web fonts).
+const FONT_PKGS = ['carlito', 'caladea', 'arimo', 'tinos', 'cousine', 'crimson-text', 'inter', 'open-sans', 'roboto', 'lato', 'lora', 'merriweather', 'playfair-display', 'montserrat', 'poppins', 'source-sans-3', 'nunito'];
+mkdirSync(`${v}/fonts`, { recursive: true });
+for (const pkg of FONT_PKGS) for (const w of [400, 700]) for (const st of ['normal', 'italic']) {
+  const f = `${nm}/@fontsource/${pkg}/files/${pkg}-latin-${w}-${st}.woff`;
+  if (existsSync(f)) cpSync(f, `${v}/fonts/${pkg}-${w}-${st}.woff`);
+}

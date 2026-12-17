@@ -264,14 +264,14 @@ export async function readPptx(data: Uint8Array): Promise<PptSlide[]> {
 }
 
 /* ------------- page-faithful Word writer (used by PDF to Word) ------------- */
-export type LRun = { sp?: number; text: string; b?: boolean; i?: boolean; size?: number; font?: 'r' | 's' | 'm' };
-export type HF = { before: string; after: string; hasPage: boolean; align: 'left' | 'center' | 'right'; size: number; font: 'r' | 's' | 'm'; b?: boolean; i?: boolean; sp?: number };
+export type LRun = { sp?: number; color?: string; face?: string; text: string; b?: boolean; i?: boolean; size?: number; font?: 'r' | 's' | 'm' };
+export type HF = { before: string; after: string; hasPage: boolean; align: 'left' | 'center' | 'right'; size: number; font: 'r' | 's' | 'm'; b?: boolean; i?: boolean; sp?: number; color?: string; face?: string };
 export type LPara = {
   runs?: LRun[]; table?: string[][]; image?: { data: Uint8Array; ext: 'jpg' | 'png'; w: number; h: number };
   align?: 'left' | 'center' | 'right' | 'both'; left?: number; first?: number; before?: number; line?: number; pageBreak?: boolean;
   sectEnd?: { header: boolean; footer: boolean; start?: number };
 };
-export type LDoc = { w: number; h: number; top: number; bottom: number; left: number; right: number; hdr: number; ftr: number; header?: HF; footer?: HF; last?: { header: boolean; footer: boolean; start?: number } };
+export type LDoc = { w: number; h: number; top: number; bottom: number; left: number; right: number; hdr: number; ftr: number; header?: HF; footer?: HF; last?: { header: boolean; footer: boolean; start?: number }; getFont?: (face: string, b: boolean, i: boolean) => Promise<Uint8Array | null> };
 const FONT = { r: 'Times New Roman', s: 'Arial', m: 'Courier New' } as const;
 const tw = (pt: number) => Math.round(pt * 20);
 
@@ -279,7 +279,8 @@ export async function writeDocxLayout(paras: LPara[], d: LDoc): Promise<Uint8Arr
   const z = new JSZip();
   const rels: string[] = [];
   let imgN = 0;
-  const rPr = (r: { b?: boolean; i?: boolean; size?: number; sp?: number; font?: 'r' | 's' | 'm' }) => `<w:rPr><w:rFonts w:ascii="${FONT[r.font ?? 'r']}" w:hAnsi="${FONT[r.font ?? 'r']}" w:cs="${FONT[r.font ?? 'r']}"/>${r.b ? '<w:b/>' : ''}${r.i ? '<w:i/>' : ''}${r.sp ? `<w:spacing w:val="${tw(r.sp)}"/>` : ''}${r.size ? `<w:sz w:val="${Math.max(2, Math.round(r.size * 2))}"/><w:szCs w:val="${Math.max(2, Math.round(r.size * 2))}"/>` : ''}</w:rPr>`;
+  const used = new Set<string>();
+  const rPr = (r: { b?: boolean; i?: boolean; size?: number; sp?: number; font?: 'r' | 's' | 'm'; color?: string; face?: string }) => { const fn = esc(r.face ?? FONT[r.font ?? 'r']); if (r.face) used.add(`${r.face}|${r.b ? 1 : 0}${r.i ? 1 : 0}`); return `<w:rPr><w:rFonts w:ascii="${fn}" w:hAnsi="${fn}" w:cs="${fn}"/>${r.b ? '<w:b/>' : ''}${r.i ? '<w:i/>' : ''}${r.color ? `<w:color w:val="${r.color}"/>` : ''}${r.sp ? `<w:spacing w:val="${tw(r.sp)}"/>` : ''}${r.size ? `<w:sz w:val="${Math.max(2, Math.round(r.size * 2))}"/><w:szCs w:val="${Math.max(2, Math.round(r.size * 2))}"/>` : ''}</w:rPr>`; };
   const sect = (hdr: boolean, ftr: boolean, start?: number) => `<w:sectPr>${d.header ? `<w:headerReference w:type="default" r:id="${hdr ? 'rHdr' : 'rHdr0'}"/>` : ''}${d.footer ? `<w:footerReference w:type="default" r:id="${ftr ? 'rFtr' : 'rFtr0'}"/>` : ''}<w:pgSz w:w="${tw(d.w)}" w:h="${tw(d.h)}"/><w:pgMar w:top="${tw(d.top)}" w:right="${tw(d.right)}" w:bottom="${tw(d.bottom)}" w:left="${tw(d.left)}" w:header="${tw(d.hdr)}" w:footer="${tw(d.ftr)}" w:gutter="0"/>${start != null ? `<w:pgNumType w:start="${start}"/>` : ''}</w:sectPr>`;
   const body = paras.map((p) => {
     if (p.table) {
@@ -307,6 +308,30 @@ export async function writeDocxLayout(paras: LPara[], d: LDoc): Promise<Uint8Arr
   const types: string[] = [];
   if (d.header) { z.file('word/header1.xml', hfXml('hdr', d.header)); z.file('word/header0.xml', hfXml('hdr')); rels.push('<Relationship Id="rHdr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rHdr0" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header0.xml"/>'); types.push('<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/header0.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>'); }
   if (d.footer) { z.file('word/footer1.xml', hfXml('ftr', d.footer)); z.file('word/footer0.xml', hfXml('ftr')); rels.push('<Relationship Id="rFtr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rFtr0" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer0.xml"/>'); types.push('<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/footer0.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'); }
+  // carry the real fonts inside the file (obfuscated .odttf, as Word does) so it opens the same where they are not installed
+  if (d.getFont && used.size) {
+    const fams = new Map<string, string[]>(); let fk = 0, any = false;
+    const frels: string[] = [];
+    for (const u of used) {
+      const [face, f] = u.split('|'); const b = f[0] === '1', i = f[1] === '1';
+      const data = await d.getFont(face, b, i); if (!data) continue;
+      const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+      const key = new Uint8Array(16); for (let k = 0; k < 16; k++) key[k] = parseInt(hex.slice(30 - k * 2, 32 - k * 2), 16);
+      const od = data.slice(); for (let k = 0; k < 32 && k < od.length; k++) od[k] ^= key[k % 16];
+      fk++; z.file(`word/fonts/font${fk}.odttf`, od); any = true;
+      frels.push(`<Relationship Id="rF${fk}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/font" Target="fonts/font${fk}.odttf"/>`);
+      const g = `{${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}}`;
+      const tag = `${b ? 'Bold' : 'Regular'}`.replace('Regular', i ? 'Italic' : 'Regular').replace('Bold', i ? 'BoldItalic' : 'Bold');
+      (fams.get(face) ?? fams.set(face, []).get(face)!).push(`<w:embed${tag} r:id="rF${fk}" w:fontKey="${g}"/>`);
+    }
+    if (any) {
+      z.file('word/fontTable.xml', `${XML}<w:fonts ${NSW}>${[...fams].map(([n, e]) => `<w:font w:name="${esc(n)}"><w:charset w:val="00"/><w:family w:val="auto"/><w:pitch w:val="variable"/>${e.sort().join('')}</w:font>`).join('')}</w:fonts>`);
+      z.file('word/_rels/fontTable.xml.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${frels.join('')}</Relationships>`);
+      z.file('word/settings.xml', `${XML}<w:settings ${NSW}><w:embedTrueTypeFonts/><w:saveSubsetFonts/></w:settings>`);
+      rels.push('<Relationship Id="rFT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/><Relationship Id="rST" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>');
+      types.push('<Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/><Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>');
+    }
+  }
   z.file('[Content_Types].xml', `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>${types.join('')}</Types>`);
   z.file('_rels/.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
   z.file('word/_rels/document.xml.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);

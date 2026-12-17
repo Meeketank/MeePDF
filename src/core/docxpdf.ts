@@ -8,6 +8,7 @@
 import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, popGraphicsState, pushGraphicsState, rgb, setCharacterSpacing } from 'pdf-lib';
 import JSZip from 'jszip';
 import { canEncode, textImage } from './text';
+import { customSets, embedOpenFont, metrics } from './fonts';
 
 const NS_W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -106,7 +107,7 @@ const alpha = (n: number) => { let s = ''; while (n > 0) { n--; s = String.fromC
 const fmtNum = (fmt: string, n: number) => fmt === 'lowerLetter' ? alpha(n) : fmt === 'upperLetter' ? alpha(n).toUpperCase() : fmt === 'lowerRoman' ? roman(n) : fmt === 'upperRoman' ? roman(n).toUpperCase() : fmt === 'decimalZero' ? String(n).padStart(2, '0') : String(n);
 
 type Tok =
-  | { k: 't'; parts: { s: string; size: number }[]; font: PDFFont; sp: number; color: string; u: boolean; strike: boolean; hl?: string; rise: number; w: number; size: number; space: boolean }
+  | { k: 't'; parts: { s: string; size: number }[]; font: PDFFont; sp: number; color: string; u: boolean; strike: boolean; hl?: string; rise: number; w: number; size: number; space: boolean; lh: number; ds: number }
   | { k: 'i'; img: PDFImage; w: number; h: number; drop: number }
   | { k: 'gap'; w: number; leader?: string; size: number }
   | { k: 'br'; page: boolean }
@@ -199,16 +200,21 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
   out.setProducer('MeePDF');
   out.setCreator('MeePDF');
   const fonts = new Map<string, PDFFont>();
-  const fontFor = async (fam: 'r' | 's' | 'm', b: boolean, i: boolean) => {
-    const key = `${fam}${b ? 'b' : ''}${i ? 'i' : ''}`;
+  const fontFor = async (name: string | undefined, fam: 'r' | 's' | 'm', b: boolean, i: boolean) => {
+    const key = `${name ?? ''}|${fam}${b ? 'b' : ''}${i ? 'i' : ''}`;
     let f = fonts.get(key);
+    if (!f) f = (await embedOpenFont(out, name, b, i)) ?? undefined;
     if (!f) {
+      const key0 = `${fam}${b ? 'b' : ''}${i ? 'i' : ''}`;
+      f = fonts.get(key0);
+      if (f) { fonts.set(key, f); return f; }
       const T = StandardFonts;
       const n = fam === 'r' ? (b ? (i ? T.TimesRomanBoldItalic : T.TimesRomanBold) : i ? T.TimesRomanItalic : T.TimesRoman)
         : fam === 's' ? (b ? (i ? T.HelveticaBoldOblique : T.HelveticaBold) : i ? T.HelveticaOblique : T.Helvetica)
           : (b ? (i ? T.CourierBoldOblique : T.CourierBold) : i ? T.CourierOblique : T.Courier);
-      f = await out.embedFont(n); fonts.set(key, f);
+      f = await out.embedFont(n); fonts.set(key0, f);
     }
+    fonts.set(key, f);
     return f;
   };
   const famOf = (name?: string): 'r' | 's' | 'm' => {
@@ -219,7 +225,7 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
     return opt.serif ? 'r' : 's';
   };
   const okCache = new Map<PDFFont, Map<string, boolean>>();
-  const encodable = (f: PDFFont, ch: string) => { let m = okCache.get(f); if (!m) { m = new Map(); okCache.set(f, m); } let v = m.get(ch); if (v === undefined) { v = canEncode(f, ch); m.set(ch, v); } return v; };
+  const encodable = (f: PDFFont, ch: string) => { const cs = customSets.get(f); if (cs) return cs.has(ch.codePointAt(0)!); let m = okCache.get(f); if (!m) { m = new Map(); okCache.set(f, m); } let v = m.get(ch); if (v === undefined) { v = canEncode(f, ch); m.set(ch, v); } return v; };
 
   const imgCache = new Map<string, PDFImage | null>();
   const imageFor = async (part: string, rels: Map<string, string>, rid: string): Promise<PDFImage | null> => {
@@ -270,11 +276,11 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
 
   /* ---- paragraphs ---- */
   type Ctx = { part: string; rels: Map<string, string>; pageNo: number; pages: number };
-  const LH = 1.2, DESC = 0.24;
+  const LH = 1.15, DESC = 0.22;
 
   async function mkText(s: string, rp: RP, ctx: Ctx, glue: { first: boolean }): Promise<Tok[][]> {
     const fam = famOf(rp.font);
-    const font = await fontFor(fam, !!rp.b, !!rp.i);
+    const font = await fontFor(rp.font, fam, !!rp.b, !!rp.i);
     const base = rp.size ?? 12;
     const size = rp.va ? base * 0.65 : base;
     const rise = rp.va === 'sup' ? base * 0.33 : rp.va === 'sub' ? -base * 0.12 : 0;
@@ -284,7 +290,7 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
     const mk = (parts: { s: string; size: number }[], space: boolean): Tok => {
       let w = 0;
       for (const p of parts) w += font.widthOfTextAtSize(p.s, p.size) + (rp.sp ?? 0) * p.s.length;
-      return { k: 't', parts, font, sp: rp.sp ?? 0, color: rp.color ?? '000000', u: !!rp.u, strike: !!rp.strike, hl: rp.hl, rise, w, size, space };
+      return { k: 't', parts, font, sp: rp.sp ?? 0, color: rp.color ?? '000000', u: !!rp.u, strike: !!rp.strike, hl: rp.hl, rise, w, size, space, lh: metrics.get(font)?.lh ?? 1.15, ds: metrics.get(font)?.ds ?? 0.22 };
     };
     for (const piece of s.split(/(\s+)/)) {
       if (!piece) continue;
@@ -415,19 +421,20 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
 
     const finish = (end: 'soft' | 'br' | 'para', pageBreak = false) => {
       while (items.length && items[items.length - 1].tok.k === 't' && (items[items.length - 1].tok as { space: boolean }).space) items.pop();
-      let maxSize = 0, imgH = 0, drop = 0, spaces = 0;
+      let maxSize = 0, imgH = 0, drop = 0, spaces = 0, maxLh = 0, maxDs = 0;
       for (const it of items) {
-        if (it.tok.k === 't') { maxSize = Math.max(maxSize, it.tok.size); if (it.tok.space) spaces++; }
+        if (it.tok.k === 't') { maxSize = Math.max(maxSize, it.tok.size); maxLh = Math.max(maxLh, it.tok.size * it.tok.lh); maxDs = Math.max(maxDs, it.tok.size * it.tok.ds); if (it.tok.space) spaces++; }
         else if (it.tok.k === 'i') { imgH = Math.max(imgH, it.tok.h + it.tok.drop); drop = Math.max(drop, it.tok.drop); }
         else if (it.tok.k === 'gap') maxSize = Math.max(maxSize, it.tok.size);
       }
       if (!maxSize) maxSize = markSize;
-      const single = maxSize * LH;
-      let h: number, base = single - maxSize * DESC;
-      if (rule === 'exact' && pp.line) { h = pp.line / 20; base = h - maxSize * DESC; }
+      const single = maxLh || maxSize * LH;
+      const dsc = maxDs || maxSize * DESC;
+      let h: number, base = single - dsc;
+      if (rule === 'exact' && pp.line) { h = pp.line / 20; base = h - dsc; }
       else {
         h = rule === 'atLeast' && pp.line ? Math.max(single, pp.line / 20) : single * (rule === 'auto' ? mult : 1);
-        if (imgH) { base = Math.max(base, imgH); h = Math.max(h, base + maxSize * DESC); }
+        if (imgH) { base = Math.max(base, imgH); h = Math.max(h, base + dsc); }
       }
       const last = items[items.length - 1];
       const lineW = last ? last.x + tokW(last.tok) - lineStart() : 0;

@@ -5,6 +5,7 @@ import { allText, baseName, bytesOf, canvasBlob, cellsOf, isRow, openPdf, pdfOut
 import { htmlToPdf } from '../core/htmlpdf';
 import { docxToPdf } from '../core/docxpdf';
 import { layoutDocument, placedImages } from '../core/pdfdocx';
+import { ttfFor } from '../core/fonts';
 import { readPptx, readXlsx, writeDocx, writeDocxLayout, writePptx, writeXlsx, type DocPara, type SlideSpec } from '../core/ooxml';
 import { canEncode, textImage } from '../core/text';
 import { ocrCanvas } from '../core/ocr';
@@ -202,7 +203,7 @@ export const pdfToWord: Tool = {
   run: async (files, o, ctx) => {
     const doc = await openPdf(await bytesOf(files[0]));
     const paras: DocPara[] = [];
-    const pages = await allText(doc);
+    const pages = await allText(doc, undefined, true);
     const scanned = pages.map((p) => !p.lines.length);
     if (!scanned.every(Boolean) && !(scanned.some(Boolean) && o.scan === 'ocr')) {
       const imgs: Awaited<ReturnType<typeof placedImages>>[] = [];
@@ -216,7 +217,7 @@ export const pdfToWord: Tool = {
         if (p.image && p._c) p.image.data = new Uint8Array(await (await canvasBlob(p._c, p.image.ext === 'png' ? 'image/png' : 'image/jpeg', 0.9)).arrayBuffer());
       }
       ctx.progress(0.95, 'Writing the Word file');
-      return [{ name: `${baseName(files[0].name)}.docx`, data: await writeDocxLayout(lay.paras.filter((p) => !p.image || p.image.data.length), lay.doc), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }];
+      return [{ name: `${baseName(files[0].name)}.docx`, data: await writeDocxLayout(lay.paras.filter((p) => !p.image || p.image.data.length), { ...lay.doc, getFont: ttfFor }), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }];
     }
     const blocks = blocksFromPages(pages);
     for (let i = 0; i < doc.numPages; i++) {

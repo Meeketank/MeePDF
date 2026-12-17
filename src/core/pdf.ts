@@ -27,6 +27,7 @@ export async function openPdf(data: Uint8Array, password?: string) {
     cMapUrl: `${base}vendor/pdfjs/cmaps/`,
     cMapPacked: true,
     wasmUrl: `${base}vendor/pdfjs/wasm/`,
+    fontExtraProperties: true,
   }).promise;
 }
 export type PdfJsDoc = Awaited<ReturnType<typeof openPdf>>;
@@ -80,15 +81,28 @@ export async function zipOuts(outs: Out[], name = 'meepdf.zip'): Promise<Out> {
   return { name, data: await z.generateAsync({ type: 'uint8array' }), mime: 'application/zip' };
 }
 
-export type TextLine = { text: string; x: number; y: number; size: number; w: number; bold: boolean; items: { str: string; x: number; w: number; size?: number; bold?: boolean; italic?: boolean; fam?: 'r' | 's' | 'm' }[] };
+export type TextLine = { text: string; x: number; y: number; size: number; w: number; bold: boolean; items: { str: string; x: number; w: number; size?: number; bold?: boolean; italic?: boolean; fam?: 'r' | 's' | 'm'; color?: string; face?: string }[] };
 export type PageText = { width: number; height: number; lines: TextLine[] };
 
 /** Text of one page grouped into lines, y measured from the top in PDF points. */
-export async function pageText(doc: PdfJsDoc, n: number): Promise<PageText> {
+export async function pageText(doc: PdfJsDoc, n: number, withColor = false): Promise<PageText> {
   const page = await doc.getPage(n);
   const vp = page.getViewport({ scale: 1 });
   const tc = await page.getTextContent();
-  type It = { str: string; x: number; y: number; size: number; w: number; bold: boolean; italic: boolean; fam: 'r' | 's' | 'm' };
+  let pix: ImageData | null = null;
+  const SC = 1.5;
+  if (withColor) { try { const c = document.createElement('canvas'); await renderPage(doc, n, SC, c); pix = c.getContext('2d')!.getImageData(0, 0, c.width, c.height); } catch { pix = null; } }
+  /** The ink colour of a text box: the pixel that is furthest from white. */
+  const inkAt = (x: number, top: number, w: number, h: number): string | undefined => {
+    if (!pix) return undefined;
+    const x0 = Math.max(0, Math.floor(x * SC)), x1 = Math.min(pix.width, Math.ceil((x + w) * SC)), y0 = Math.max(0, Math.floor(top * SC)), y1 = Math.min(pix.height, Math.ceil((top + h) * SC));
+    let best = 0, br = 0, bg = 0, bb = 0;
+    for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { const i = (yy * pix.width + xx) * 4; const d = 765 - pix.data[i] - pix.data[i + 1] - pix.data[i + 2]; if (d > best) { best = d; br = pix.data[i]; bg = pix.data[i + 1]; bb = pix.data[i + 2]; } }
+    if (best < 60) return undefined;
+    if (br < 70 && bg < 70 && bb < 70 && Math.max(br, bg, bb) - Math.min(br, bg, bb) < 30) return undefined;
+    return [br, bg, bb].map((v) => v.toString(16).padStart(2, '0')).join('');
+  };
+  type It = { str: string; x: number; y: number; size: number; w: number; bold: boolean; italic: boolean; fam: 'r' | 's' | 'm'; color?: string; face?: string };
   const items: It[] = [];
   for (const it of tc.items as { str: string; transform: number[]; width: number; fontName?: string }[]) {
     if (!('str' in it) || !it.str.trim()) continue;
@@ -98,14 +112,16 @@ export async function pageText(doc: PdfJsDoc, n: number): Promise<PageText> {
     const bold = /bold|black|heavy/i.test(`${it.fontName ?? ''} ${style?.fontFamily ?? ''}`);
     const fn = `${it.fontName ?? ''} ${style?.fontFamily ?? ''}`;
     const fam = /mono|courier|consolas/i.test(fn) ? 'm' : /serif/i.test(style?.fontFamily ?? '') && !/sans/i.test(style?.fontFamily ?? '') ? 'r' : /times|georgia|garamond|palatino|crimson|book|minion|cambria/i.test(fn) ? 'r' : 's';
-    items.push({ str: it.str, x: e, y: vp.height - f, size, w: it.width, bold, italic: /italic|oblique/i.test(fn), fam });
+    let face: string | undefined;
+    try { const fo = it.fontName && page.commonObjs.has(it.fontName) ? (page.commonObjs.get(it.fontName) as { name?: string }) : null; face = fo?.name; } catch { /* not loaded */ }
+    items.push({ str: it.str, x: e, y: vp.height - f, size, w: it.width, bold: bold || /bold/i.test(face ?? ''), italic: /italic|oblique/i.test(fn + (face ?? '')), fam, color: inkAt(e, vp.height - f - size * 0.85, it.width, size * 1.05), face });
   }
   const lines: TextLine[] = [];
   const sorted = items.sort((p, q) => Math.abs(p.y - q.y) < Math.min(p.size, q.size) * 0.5 ? p.x - q.x : p.y - q.y);
   for (const it of sorted) {
     const l = lines.find((ln) => Math.abs(ln.y - it.y) < Math.max(2, it.size * 0.4));
-    if (l) l.items.push({ str: it.str, x: it.x, w: it.w, size: it.size, bold: it.bold, italic: it.italic, fam: it.fam });
-    else lines.push({ text: '', x: it.x, y: it.y, size: it.size, w: 0, bold: it.bold, items: [{ str: it.str, x: it.x, w: it.w, size: it.size, bold: it.bold, italic: it.italic, fam: it.fam }] });
+    if (l) l.items.push({ str: it.str, x: it.x, w: it.w, size: it.size, bold: it.bold, italic: it.italic, fam: it.fam, color: it.color, face: it.face });
+    else lines.push({ text: '', x: it.x, y: it.y, size: it.size, w: 0, bold: it.bold, items: [{ str: it.str, x: it.x, w: it.w, size: it.size, bold: it.bold, italic: it.italic, fam: it.fam, color: it.color, face: it.face }] });
   }
   for (const l of lines) {
     l.items.sort((p, q) => p.x - q.x);
@@ -124,9 +140,9 @@ export async function pageText(doc: PdfJsDoc, n: number): Promise<PageText> {
   return { width: vp.width, height: vp.height, lines: lines.filter((l) => l.text) };
 }
 
-export async function allText(doc: PdfJsDoc, onPage?: (n: number) => void) {
+export async function allText(doc: PdfJsDoc, onPage?: (n: number) => void, withColor = false) {
   const pages: PageText[] = [];
-  for (let i = 1; i <= doc.numPages; i++) { pages.push(await pageText(doc, i)); onPage?.(i); }
+  for (let i = 1; i <= doc.numPages; i++) { pages.push(await pageText(doc, i, withColor)); onPage?.(i); }
   return pages;
 }
 
