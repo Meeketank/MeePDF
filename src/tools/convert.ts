@@ -3,6 +3,7 @@ import { PDFDocument } from 'pdf-lib';
 import mammoth from 'mammoth';
 import { allText, baseName, bytesOf, canvasBlob, cellsOf, isRow, openPdf, pdfOut, renderPage, type Out, type PageText } from '../core/pdf';
 import { htmlToPdf } from '../core/htmlpdf';
+import { docxToPdf } from '../core/docxpdf';
 import { readPptx, readXlsx, writeDocx, writePptx, writeXlsx, type DocPara, type SlideSpec } from '../core/ooxml';
 import { canEncode, textImage } from '../core/text';
 import { ocrCanvas } from '../core/ocr';
@@ -298,11 +299,23 @@ export const wordToPdf: Tool = {
   id: 'word2pdf', name: 'Word to PDF', cat: 'to', multi: true, perFile: true, accept: '.docx', step: true,
   desc: 'Make DOCX files easy to read by converting them to PDF.',
   glyph: '<path d="M8 9l1.5 6L12 10l2.5 5L16 9"/>',
-  partial: 'Handles .docx only (not the old .doc). Text, headings, lists, tables and pictures are kept. Page headers, footers, columns and exact fonts are not.',
-  opts: [...pageOpts, { id: 'serif', label: 'Use a serif font', type: 'check', def: false }],
+  partial: 'Handles .docx only (not the old .doc). Page size, margins, headers, footers, page numbers, spacing, alignment, lists, tables and pictures follow the document. Fonts are swapped for the closest built-in PDF font, and columns, text boxes and floating pictures are not reproduced.',
+  opts: [
+    { id: 'page', label: 'Page size', type: 'select', def: 'doc', choices: [['doc', 'Same as the document'], ['a4', 'A4'], ['letter', 'US Letter']] },
+    { id: 'land', label: 'Landscape', type: 'check', def: false },
+    { id: 'serif', label: 'Use a serif font when the document font is unknown', type: 'check', def: false },
+  ],
   run: async (files, o) => {
-    const html = (await mammoth.convertToHtml({ arrayBuffer: await files[0].arrayBuffer() })).value;
-    return [pdfOut(`${baseName(files[0].name)}.pdf`, await htmlToPdf(html, { page: o.page as 'a4', landscape: !!o.land, serif: !!o.serif }))];
+    const data = await bytesOf(files[0]);
+    const name = `${baseName(files[0].name)}.pdf`;
+    try {
+      return [pdfOut(name, await docxToPdf(data, { page: o.page as 'doc', landscape: !!o.land, serif: !!o.serif }))];
+    } catch (e) {
+      if (!/not a Word|could not be read/.test((e as Error).message) && !/zip|central directory/i.test((e as Error).message)) console.warn('layout engine failed, using simple converter', e);
+      let html: string;
+      try { html = (await mammoth.convertToHtml({ arrayBuffer: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer })).value; } catch { throw new Error('This file could not be read as a Word .docx document.'); }
+      return [pdfOut(name, await htmlToPdf(html, { page: o.page === 'doc' ? 'a4' : (o.page as 'a4'), landscape: !!o.land, serif: !!o.serif }))];
+    }
   },
 };
 

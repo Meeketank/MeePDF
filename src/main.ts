@@ -103,7 +103,7 @@ window.addEventListener('popstate', route);
 window.addEventListener('hashchange', route);
 document.addEventListener('click', (e) => {
   const a = (e.target as Element).closest('a');
-  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || a.pathname.includes('.')) return;
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.hasAttribute('download') || a.protocol !== location.protocol || a.origin !== location.origin || a.pathname.includes('.')) return;
   e.preventDefault();
   navigate(a.pathname + a.search);
 });
