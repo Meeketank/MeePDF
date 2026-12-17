@@ -38,7 +38,8 @@ export const split: Tool = {
     let groups: number[][] = [];
     if (o.mode === 'pages') groups = src.getPageIndices().map((i) => [i]);
     else if (o.mode === 'every') {
-      const n = Math.max(1, Math.floor(num(o.n, 1)));
+      const n = Math.floor(num(o.n, NaN));
+      if (!(n >= 1)) throw new Error('Enter how many pages go in each file, a whole number of 1 or more.');
       for (let i = 0; i < total; i += n) groups.push(src.getPageIndices().slice(i, i + n));
     } else {
       const parts = str(o.ranges).split(',').map((s) => s.trim()).filter(Boolean);
@@ -93,6 +94,7 @@ export const rotate: Tool = {
   run: async (files, o) => {
     const d = await loadLib(await bytesOf(files[0]));
     const total = d.getPageCount();
+    if (o.which === 'custom' && !str(o.range).trim()) throw new Error('Enter the pages to rotate, for example 1-3, 5.');
     const sel = o.which === 'custom' ? new Set(parseRanges(str(o.range), total)) : null;
     d.getPages().forEach((p, i) => {
       const ok = o.which === 'odd' ? i % 2 === 0 : o.which === 'even' ? i % 2 === 1 : sel ? sel.has(i) : true;

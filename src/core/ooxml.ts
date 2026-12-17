@@ -3,6 +3,10 @@ import JSZip from 'jszip';
 const esc = (s: string) => s.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]!).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const EMU = 12700; // per point
+const tableXml = (rows: string[][], widthTw: number) => {
+  const cols = Math.max(1, ...rows.map((r) => r.length)), cw = Math.floor(widthTw / cols);
+  return `<w:tbl><w:tblPr><w:tblW w:w="${cw * cols}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((b) => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="A0A7B4"/>`).join('')}</w:tblBorders></w:tblPr><w:tblGrid>${Array.from({ length: cols }, () => `<w:gridCol w:w="${cw}"/>`).join('')}</w:tblGrid>${rows.map((r) => `<w:tr>${r.map((c) => `<w:tc><w:tcPr><w:tcW w:w="${cw}" w:type="dxa"/></w:tcPr><w:p><w:r><w:t xml:space="preserve">${esc(c)}</w:t></w:r></w:p></w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`;
+};
 
 /* ------------------------------ writers ------------------------------ */
 
@@ -13,7 +17,7 @@ export async function writeDocx(paras: DocPara[]): Promise<Uint8Array> {
   let imgN = 0;
   const rels: string[] = [];
   const body = paras.map((p) => {
-    if (p.table) return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((b) => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="A0A7B4"/>`).join('')}</w:tblBorders></w:tblPr>${p.table.map((r) => `<w:tr>${r.map((c) => `<w:tc><w:p><w:r><w:t xml:space="preserve">${esc(c)}</w:t></w:r></w:p></w:tc>`).join('')}</w:tr>`).join('')}</w:tbl><w:p/>`;
+    if (p.table) return tableXml(p.table, 9638) + '<w:p/>';
     const pPr = `<w:pPr>${p.align === 'center' ? '<w:jc w:val="center"/>' : ''}${p.pageBreak ? '<w:pageBreakBefore/>' : ''}<w:spacing w:after="120"/></w:pPr>`;
     if (p.image) {
       const id = ++imgN;
@@ -204,17 +208,44 @@ export async function readPptx(data: Uint8Array): Promise<PptSlide[]> {
       const off = x && all(x, 'off')[0], ext = x && all(x, 'ext')[0];
       return off && ext ? { x: +attr(off, 'x')! / EMU, y: +attr(off, 'y')! / EMU, w: +attr(ext, 'cx')! / EMU, h: +attr(ext, 'cy')! / EMU } : null;
     };
+    // placeholders have no position of their own: take it from the slide layout, then the master
+    const layoutPath = [...srels.values()].find((t) => /slideLayouts\//.test(t));
+    const layoutX = layoutPath && z.file(layoutPath) ? parse(await z.file(layoutPath)!.async('string')) : null;
+    const lrels = layoutPath ? await readRels(z, layoutPath) : new Map<string, string>();
+    const masterPath = [...lrels.values()].find((t) => /slideMasters\//.test(t));
+    const masterX = masterPath && z.file(masterPath) ? parse(await z.file(masterPath)!.async('string')) : null;
+    const themeF = z.file('ppt/theme/theme1.xml');
+    const theme = themeF ? parse(await themeF.async('string')) : null;
+    const themeColor = (name: string) => { const t = theme && all(theme, name)[0]; const c = t && (all(t, 'srgbClr')[0]?.getAttribute('val') ?? all(t, 'sysClr')[0]?.getAttribute('lastClr')); return c || undefined; };
+    const SCHEME: Record<string, string> = { tx1: 'dk1', bg1: 'lt1', tx2: 'dk2', bg2: 'lt2' };
+    const colorOf = (holder: Element | null | undefined) => {
+      if (!holder) return undefined;
+      const rgbEl = all(holder, 'srgbClr')[0]; if (rgbEl) return rgbEl.getAttribute('val') ?? undefined;
+      const sc = all(holder, 'schemeClr')[0]; if (sc) { const v = sc.getAttribute('val') ?? ''; return themeColor(SCHEME[v] ?? v); }
+      return undefined;
+    };
+    const phOf = (sp: Element) => { const ph = all(sp, 'ph')[0]; return ph ? { type: ph.getAttribute('type') ?? 'body', idx: ph.getAttribute('idx') } : null; };
+    const inherit = (sp: Element) => {
+      const ph = phOf(sp); if (!ph) return null;
+      for (const doc2 of [layoutX, masterX]) {
+        if (!doc2) continue;
+        const m = all(doc2, 'sp').find((q) => { const p2 = phOf(q); return p2 && (ph.idx ? p2.idx === ph.idx : p2.type === ph.type) && xfrm(q); }) ?? all(doc2, 'sp').find((q) => { const p2 = phOf(q); return p2 && p2.type === ph.type && xfrm(q); });
+        if (m) return xfrm(m);
+      }
+      return null;
+    };
     let stack = 0;
     for (const sp of all(sx, 'sp')) {
-      const box = xfrm(sp);
+      const box = xfrm(sp) ?? inherit(sp);
       const paras = all(sp, 'p').map((p) => {
         const runs = all(p, 'r');
         const rp = runs[0] && all(runs[0], 'rPr')[0];
-        return { text: runs.map((r) => all(r, 't').map((t) => t.textContent ?? '').join('')).join('') || all(p, 't').map((t) => t.textContent ?? '').join(''), size: rp?.getAttribute('sz') ? +rp.getAttribute('sz')! / 100 : 18, bold: rp?.getAttribute('b') === '1' };
+        return { text: runs.map((r) => all(r, 't').map((t) => t.textContent ?? '').join('')).join('') || all(p, 't').map((t) => t.textContent ?? '').join(''), size: rp?.getAttribute('sz') ? +rp.getAttribute('sz')! / 100 : /title/i.test(phOf(sp)?.type ?? '') ? 36 : 18, bold: rp?.getAttribute('b') === '1' };
       }).filter((p) => p.text.trim());
       const spPr = kids(sp, 'spPr')[0];
       const fillEl = spPr && kids(spPr, 'solidFill')[0];
-      const fill = fillEl && all(fillEl, 'srgbClr')[0]?.getAttribute('val') || undefined;
+      const styleFill = !fillEl && !(spPr && kids(spPr, 'noFill')[0]) ? colorOf(all(sp, 'fillRef')[0]) : undefined;
+      const fill = (fillEl ? colorOf(fillEl) : styleFill) || undefined;
       if (!paras.length && !fill) continue;
       shapes.push({ ...(box ?? { x: 36, y: 36 + stack++ * 90, w: W - 72, h: 80 }), paras, fill: fill ?? undefined });
     }
@@ -252,7 +283,7 @@ export async function writeDocxLayout(paras: LPara[], d: LDoc): Promise<Uint8Arr
   const sect = (hdr: boolean, ftr: boolean, start?: number) => `<w:sectPr>${d.header ? `<w:headerReference w:type="default" r:id="${hdr ? 'rHdr' : 'rHdr0'}"/>` : ''}${d.footer ? `<w:footerReference w:type="default" r:id="${ftr ? 'rFtr' : 'rFtr0'}"/>` : ''}<w:pgSz w:w="${tw(d.w)}" w:h="${tw(d.h)}"/><w:pgMar w:top="${tw(d.top)}" w:right="${tw(d.right)}" w:bottom="${tw(d.bottom)}" w:left="${tw(d.left)}" w:header="${tw(d.hdr)}" w:footer="${tw(d.ftr)}" w:gutter="0"/>${start != null ? `<w:pgNumType w:start="${start}"/>` : ''}</w:sectPr>`;
   const body = paras.map((p) => {
     if (p.table) {
-      return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((b) => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="A0A7B4"/>`).join('')}</w:tblBorders></w:tblPr>${p.table.map((r) => `<w:tr>${r.map((c) => `<w:tc><w:p><w:r><w:t xml:space="preserve">${esc(c)}</w:t></w:r></w:p></w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>${p.sectEnd ? `<w:p><w:pPr>${p.pageBreak ? '' : ''}<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>${sect(p.sectEnd.header, p.sectEnd.footer, p.sectEnd.start)}</w:pPr></w:p>` : '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>'}`;
+      return tableXml(p.table, tw(d.w - d.left - d.right)) + (p.sectEnd ? `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>${sect(p.sectEnd.header, p.sectEnd.footer, p.sectEnd.start)}</w:pPr></w:p>` : '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>');
     }
     const pPr = `<w:pPr>${p.pageBreak ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="${tw(p.before ?? 0)}" w:after="0"${p.line ? ` w:line="${tw(p.line)}" w:lineRule="exact"` : ''}/>${p.left || p.first ? `<w:ind w:left="${tw(p.left ?? 0)}"${p.first && p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : p.first ? ` w:firstLine="${tw(p.first)}"` : ''}/>` : ''}${p.align && p.align !== 'left' ? `<w:jc w:val="${p.align}"/>` : ''}${p.sectEnd ? sect(p.sectEnd.header, p.sectEnd.footer, p.sectEnd.start) : ''}</w:pPr>`;
     if (p.image) {

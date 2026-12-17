@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { baseName, bytesOf, loadLib, parseRanges, pdfOut } from '../core/pdf';
 import { canEncode, textImage } from '../core/text';
+import { inView, viewOf } from '../core/view';
 import { hexRgb, num, str, type Opt, type Tool } from './types';
 
 export const FONT_CHOICES: [string, string][] = [['Helvetica', 'Sans (Helvetica)'], ['TimesRoman', 'Serif (Times)'], ['Courier', 'Mono (Courier)']];
@@ -45,23 +46,32 @@ export const pageNumbers: Tool = {
     const font = await d.embedFont(fontName(str(o.font, 'Helvetica'), false, false));
     const size = num(o.size, 11), [r, g, b] = hexRgb(str(o.color, '#333333'));
     const fmt = o.fmt === 'custom' ? str(o.custom, '{n}') : str(o.fmt, '{n}');
+    if (!fmt.trim()) throw new Error('Enter the text for the page numbers.');
     const from = Math.max(1, num(o.from, 1));
+    const first = Math.max(0, Math.floor(num(o.first, 1)));
     const pages = d.getPages();
-    pages.forEach((p, i) => {
-      if (i + 1 < from) return;
-      const n = num(o.first, 1) + (i + 1 - from);
-      const t = fmt.replace(/\{n\}/g, String(n)).replace(/\{total\}/g, String(pages.length - from + num(o.first, 1)));
-      const w = font.widthOfTextAtSize(t, size);
-      const { width, height } = p.getSize();
-      const { x, y } = anchor(str(o.pos, 'bc'), width, height, w, size, num(o.margin, 28));
-      p.drawText(t, { x, y, size, font, color: rgb(r, g, b) });
-    });
+    if (from > pages.length) throw new Error(`This PDF has ${pages.length} page${pages.length === 1 ? '' : 's'}, so numbering cannot start on page ${from}.`);
+    for (let i = 0; i < pages.length; i++) {
+      if (i + 1 < from) continue;
+      const p = pages[i];
+      const n = first + (i + 1 - from);
+      const t = fmt.replace(/\{n\}/g, String(n)).replace(/\{total\}/g, String(pages.length - from + first));
+      const margin = num(o.margin, 28);
+      if (canEncode(font, t)) {
+        const w = font.widthOfTextAtSize(t, size);
+        inView(p, (width, height) => { const { x, y } = anchor(str(o.pos, 'bc'), width, height, w, size, margin); p.drawText(t, { x, y, size, font, color: rgb(r, g, b) }); });
+      } else {
+        const ti = await textImage(t, size, str(o.color, '#333333'), false, false);
+        const img = await d.embedPng(ti.png);
+        inView(p, (width, height) => { const { x, y } = anchor(str(o.pos, 'bc'), width, height, ti.w, ti.h, margin); p.drawImage(img, { x, y, width: ti.w, height: ti.h }); });
+      }
+    }
     return [pdfOut(`${baseName(files[0].name)}-numbered.pdf`, await d.save())];
   },
 };
 
 async function drawMark(d: PDFDocument, page: PDFPage, o: Record<string, unknown>, font: PDFFont, img: Awaited<ReturnType<PDFDocument['embedPng']>> | null, extra: { text: string; ti?: { png: Uint8Array; w: number; h: number }; tiImg?: Awaited<ReturnType<PDFDocument['embedPng']>> }) {
-  const { width: pw, height: ph } = page.getSize();
+  const { width: pw, height: ph } = viewOf(page);
   const opacity = (num(o.opacity as number, 40)) / 100;
   const rot = num(o.rot as number, 45) * Math.PI / 180;
   const [r, g, b] = hexRgb(str(o.color as string, '#888888'));
@@ -129,14 +139,16 @@ export const watermark: Tool = {
       }
     }
     if (!below) {
-      src.getPages().forEach((p, i) => { if (sel.has(i)) void drawMark(d, p, o, font, img, extra); });
+      src.getPages().forEach((p, i) => { if (sel.has(i)) inView(p, () => void drawMark(d, p, o, font, img, extra)); });
     } else {
-      const embedded = await d.embedPdf(src, src.getPageIndices());
       for (let i = 0; i < total; i++) {
-        const sz = src.getPage(i).getSize();
-        const p = d.addPage([sz.width, sz.height]);
-        if (sel.has(i)) await drawMark(d, p, o, font, img, extra);
-        p.drawPage(embedded[i]);
+        const sp = src.getPage(i);
+        const cb = sp.getCropBox();
+        const emb = await d.embedPage(sp, { left: cb.x, bottom: cb.y, right: cb.x + cb.width, top: cb.y + cb.height });
+        const p = d.addPage([cb.width, cb.height]);
+        p.setRotation(sp.getRotation());
+        if (sel.has(i)) inView(p, () => void drawMark(d, p, o, font, img, extra));
+        p.drawPage(emb);
       }
     }
     return [pdfOut(`${baseName(files[0].name)}-watermarked.pdf`, await d.save())];

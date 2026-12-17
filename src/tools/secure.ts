@@ -18,8 +18,9 @@ export const protect: Tool = {
     const pw = str(o.pw);
     if (!pw) throw new Error('Enter a password.');
     if (pw !== str(o.pw2)) throw new Error('The two passwords do not match.');
+    if (new TextEncoder().encode(pw).length > 100) throw new Error('Use a password of 100 characters or fewer.');
     const owner = pw + '#owner';
-    const out = await qpdf(await bytesOf(files[0]), ['--encrypt', pw, owner, '256', `--print=${o.print ? 'full' : 'none'}`, `--extract=${o.copy ? 'y' : 'n'}`, `--modify=${o.edit ? 'all' : 'none'}`, '--']);
+    const out = await qpdf(await bytesOf(files[0]), ['--encrypt', `--user-password=${pw}`, `--owner-password=${owner}`, '--bits=256', `--print=${o.print ? 'full' : 'none'}`, `--extract=${o.copy ? 'y' : 'n'}`, `--modify=${o.edit ? 'all' : 'none'}`, '--']).catch((e: Error) => { throw /password is not correct/.test(e.message) ? new Error('This PDF already has a password. Unlock it first, then protect it again.') : e; });
     return [pdfOut(`${baseName(files[0].name)}-protected.pdf`, out)];
   },
 };
@@ -50,7 +51,7 @@ export const repair: Tool = {
       const out = await qpdf(data, ['--object-streams=generate']);
       const doc = await openPdf(out);
       if (doc.numPages > 0) return [pdfOut(name, out)];
-    } catch (e) { why = (e as Error).message; }
+    } catch (e) { why = (e as Error).message; if (/password is not correct/.test(why)) throw new Error('This PDF is password protected. Unlock it first, then repair it.'); }
     if (!o.rebuild) throw new Error('This file is too damaged to repair structurally.');
     const doc = await openPdf(data).catch(() => { throw new Error(`This file is too damaged to read at all. (${why.slice(0, 120)})`); });
     const out = await PDFDocument.create();

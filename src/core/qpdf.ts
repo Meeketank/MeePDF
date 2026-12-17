@@ -20,6 +20,7 @@ export async function qpdf(input: Uint8Array, args: string[], outName = 'out.pdf
   if (code !== 0 && code !== 3) {
     const msg = logs.join(' ');
     if (/invalid password/i.test(msg)) throw new Error('That password is not correct.');
+    if (/can't find PDF header|can't find startxref|not a PDF|EOF/i.test(msg) && !/password/i.test(msg)) throw new Error('This file could not be read as a PDF. Try Repair PDF first.');
     throw new Error(msg.slice(0, 200) || 'qpdf failed');
   }
   return m.FS.readFile(`/${outName}`);
