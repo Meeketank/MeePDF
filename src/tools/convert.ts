@@ -3,6 +3,7 @@ import { PDFDocument } from 'pdf-lib';
 import mammoth from 'mammoth';
 import { allText, baseName, bytesOf, canvasBlob, cellsOf, isRow, openPdf, pdfOut, renderPage, type Out, type PageText } from '../core/pdf';
 import { htmlToPdf } from '../core/htmlpdf';
+import { domToPdf } from '../core/domtopdf';
 import { xlsxToPdf } from '../core/xlsxpdf';
 import { docxToPdf } from '../core/docxpdf';
 import { faceName, layoutDocument, placedImages } from '../core/pdfdocx';
@@ -262,7 +263,7 @@ export const pdfToPpt: Tool = {
   id: 'pdf2ppt', name: 'PDF to PowerPoint', cat: 'from', perFile: true, accept: PDF, step: true,
   desc: 'Turn your PDF files into PPTX slideshows.',
   glyph: '<path d="M10 16V8h3a2.2 2.2 0 0 1 0 4.4h-3"/>',
-  partial: 'Editable mode places each line as a text box with its colour, font name, bold and italic, and drops pictures and shapes. Picture mode keeps the look exactly but is not editable.',
+  partial: 'Editable mode places each line as a text box with its colour, font name, bold and italic, keeps pictures and the page background colour, and drops vector shapes. Picture mode keeps the look exactly but is not editable.',
   opts: [{ id: 'mode', label: 'Slides', type: 'select', def: 'text', choices: [['text', 'Editable text boxes'], ['img', 'Page pictures, exact look']] }],
   run: async (files, o, ctx) => {
     const doc = await openPdf(await bytesOf(files[0]));
@@ -274,6 +275,13 @@ export const pdfToPpt: Tool = {
       const s: SlideSpec = { w: vp.width, h: vp.height, boxes: [] };
       if (o.mode === 'img') s.boxes.push({ x: 0, y: 0, w: vp.width, h: vp.height, image: { data: await jpgBytes(await renderPage(doc, i, 2), 0.85), ext: 'jpg' } });
       else {
+        const small = await renderPage(doc, i, 0.5);
+        const px = small.getContext('2d')!.getImageData(2, 2, 1, 1).data;
+        if (px[3] && (px[0] < 250 || px[1] < 250 || px[2] < 250)) s.bg = [px[0], px[1], px[2]].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+        for (const im of await placedImages(doc, i)) {
+          const alpha = (() => { try { const g = im.canvas.getContext('2d')!.getImageData(0, 0, Math.min(im.canvas.width, 64), Math.min(im.canvas.height, 64)).data; for (let q = 3; q < g.length; q += 4) if (g[q] < 255) return true; } catch { /* unreadable */ } return false; })();
+          s.boxes.push({ x: im.x, y: im.top, w: im.w, h: im.h, image: alpha ? { data: new Uint8Array(await (await canvasBlob(im.canvas, 'image/png')).arrayBuffer()), ext: 'png' } : { data: await jpgBytes(im.canvas, 0.92), ext: 'jpg' } });
+        }
         const t = await (await import('../core/pdf')).pageText(doc, i, true);
         for (const l of t.lines) { const it = l.items[0]; s.boxes.push({ x: l.x, y: l.y - l.size, w: Math.max(l.w * 1.15, 20), h: l.size * 1.4, text: l.text, size: Math.max(6, Math.round(l.size)), bold: l.bold, italic: !!it?.italic, color: it?.color && it.color !== '000000' ? it.color : undefined, face: faceName(it?.face) }); }
       }
@@ -411,7 +419,7 @@ export const htmlToPdfTool: Tool = {
   id: 'html2pdf', name: 'HTML to PDF', cat: 'to', accept: '.html,.htm,text/html', multi: true, perFile: true,
   desc: 'Convert HTML pages to PDF. Upload a file or paste the HTML.',
   glyph: '<path d="M10 8l-3 4 3 4M14 8l3 4-3 4"/>',
-  partial: 'Runs in your browser, so it cannot fetch other websites (they block it). Upload a saved page or paste the HTML. CSS styling and scripts are ignored: text, headings, lists, tables and embedded pictures are laid out.',
+  partial: 'Runs in your browser, so it cannot fetch other websites (they block it). Upload a saved page or paste the HTML. The browser lays the page out, so CSS colours, fonts, sizes, backgrounds, borders, tables, lists and embedded pictures are kept. Scripts, gradients, shadows, rounded corners and background pictures are not drawn.',
   opts: [
     { id: 'paste', label: 'Or paste HTML here (used when no file is added)', type: 'area', def: '' },
     ...pageOpts,
@@ -419,7 +427,11 @@ export const htmlToPdfTool: Tool = {
   run: async (files, o) => {
     const html = files[0] ? await files[0].text() : str(o.paste);
     if (!html.trim()) throw new Error('Add an HTML file or paste some HTML.');
-    return [pdfOut(`${files[0] ? baseName(files[0].name) : 'page'}.pdf`, await htmlToPdf(html, { page: o.page as 'a4', landscape: !!o.land }))];
+    const dims = o.page === 'letter' ? [612, 792] : [595.28, 841.89];
+    const [pw, ph] = o.land ? [dims[1], dims[0]] : dims;
+    let data: Uint8Array;
+    try { data = await domToPdf(html, { w: pw, h: ph, margin: 36 }); } catch (e) { console.warn('browser layout failed, using the simple layout', e); data = await htmlToPdf(html, { page: o.page as 'a4', landscape: !!o.land }); }
+    return [pdfOut(`${files[0] ? baseName(files[0].name) : 'page'}.pdf`, data)];
   },
 };
 

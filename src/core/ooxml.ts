@@ -37,7 +37,7 @@ export async function writeDocx(paras: DocPara[]): Promise<Uint8Array> {
 }
 
 export type SlideBox = { x: number; y: number; w: number; h: number; text?: string; size?: number; bold?: boolean; italic?: boolean; color?: string; face?: string; image?: { data: Uint8Array; ext: 'jpg' | 'png' } };
-export type SlideSpec = { w: number; h: number; boxes: SlideBox[] }; // points
+export type SlideSpec = { w: number; h: number; boxes: SlideBox[]; bg?: string }; // points
 
 const THEME = `${XML}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="MeePDF"><a:themeElements><a:clrScheme name="MeePDF"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F2937"/></a:dk2><a:lt2><a:srgbClr val="F3F4F6"/></a:lt2><a:accent1><a:srgbClr val="2F5FA7"/></a:accent1><a:accent2><a:srgbClr val="5B8FD6"/></a:accent2><a:accent3><a:srgbClr val="6B7280"/></a:accent3><a:accent4><a:srgbClr val="9CA3AF"/></a:accent4><a:accent5><a:srgbClr val="4B5563"/></a:accent5><a:accent6><a:srgbClr val="374151"/></a:accent6><a:hlink><a:srgbClr val="2F5FA7"/></a:hlink><a:folHlink><a:srgbClr val="6B7280"/></a:folHlink></a:clrScheme><a:fontScheme name="MeePDF"><a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="MeePDF"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
 
@@ -71,14 +71,16 @@ export async function writePptx(slides: SlideSpec[]): Promise<Uint8Array> {
       const sz = Math.round((b.size ?? 12) * 100);
       return `<p:sp><p:nvSpPr><p:cNvPr id="${id++}" name="Text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm>${off}</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="${sz}" b="${b.bold ? 1 : 0}" i="${b.italic ? 1 : 0}"><a:solidFill><a:srgbClr val="${b.color ?? '000000'}"/></a:solidFill>${b.face ? `<a:latin typeface="${esc(b.face)}"/>` : ''}</a:rPr><a:t>${esc(b.text ?? '')}</a:t></a:r></a:p></p:txBody></p:sp>`;
     }).join('');
-    z.file(`ppt/slides/slide${i + 1}.xml`, `${XML}<p:sld ${P}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
+    z.file(`ppt/slides/slide${i + 1}.xml`, `${XML}<p:sld ${P}><p:cSld>${slides[i].bg ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${slides[i].bg}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` : ''}<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
     z.file(`ppt/slides/_rels/slide${i + 1}.xml.rels`, `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
   });
   return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
 export type CellStyle = { b?: boolean; i?: boolean; sz?: number; color?: string; face?: string; fill?: string; bd?: [boolean, boolean, boolean, boolean]; h?: 'left' | 'center' | 'right'; wrap?: boolean; fmt?: string };
-export type Sheet = { name: string; rows: (string | number | null)[][]; styles?: Map<number, CellStyle>; colW?: number[]; defColW?: number; rowH?: Map<number, number>; defRowH?: number; merges?: [number, number, number, number][] };
+export type ChartSpec = { kind: 'bar' | 'col' | 'line' | 'pie' | 'area'; stacked: boolean; title?: string; cats: string[]; series: { name: string; vals: number[]; color?: string }[] };
+export type Anchor = { c0: number; r0: number; dc0: number; dr0: number; c1?: number; r1?: number; dc1?: number; dr1?: number; w?: number; h?: number; image?: { data: Uint8Array; ext: string }; chart?: ChartSpec };
+export type Sheet = { anchors?: Anchor[]; name: string; rows: (string | number | null)[][]; styles?: Map<number, CellStyle>; colW?: number[]; defColW?: number; rowH?: Map<number, number>; defRowH?: number; merges?: [number, number, number, number][] };
 const colName = (i: number) => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };
 
 export async function writeXlsx(sheets: Sheet[]): Promise<Uint8Array> {
@@ -131,6 +133,23 @@ const serialToIso = (n: number) => {
   return n % 1 === 0 ? iso.slice(0, 10) : iso.slice(0, 16).replace('T', ' ');
 };
 
+const chartOf = (cx: Document, look: (f: string) => (string | number | null)[] | null): ChartSpec | null => {
+  const plot = all(cx, 'plotArea')[0]; if (!plot) return null;
+  const ct = Array.from(plot.children).find((c) => /^(bar|line|pie|area|doughnut)(3D)?Chart$/.test(c.localName));
+  if (!ct) return null;
+  const n = ct.localName.replace('3D', '');
+  const kind = n === 'barChart' ? (attr(kids(ct, 'barDir')[0], 'val') === 'bar' ? 'bar' : 'col') : n === 'lineChart' ? 'line' : n === 'areaChart' ? 'area' : 'pie';
+  const strs = (e: Element | undefined): string[] => { if (!e) return []; const f = all(e, 'f')[0]?.textContent; if (!all(e, 'pt').length && f) { const v = look(f); if (v) return v.map((x) => (x == null ? '' : String(x))); } return strs0(e); };
+  const strs0 = (e: Element | undefined) => e ? all(e, 'pt').sort((a, b) => +attr(a, 'idx')! - +attr(b, 'idx')!).map((p) => kids(p, 'v')[0]?.textContent ?? '') : [];
+  const series = kids(ct, 'ser').map((sr) => {
+    const clr = kids(kids(sr, 'spPr')[0] as Element, 'solidFill')[0], rgbE = clr && all(clr, 'srgbClr')[0];
+    return { name: strs(kids(sr, 'tx')[0])[0] ?? '', vals: strs(kids(sr, 'val')[0]).map((v) => +v || 0), color: rgbE?.getAttribute('val') ?? undefined, cats: strs(kids(sr, 'cat')[0]) };
+  });
+  const t = all(cx, 'title')[0];
+  const grouping = attr(kids(ct, 'grouping')[0], 'val');
+  return { kind, stacked: grouping === 'stacked' || grouping === 'percentStacked', title: t ? all(t, 't').map((x) => x.textContent).join('') : undefined, cats: series[0]?.cats ?? [], series: series.map(({ cats: _c, ...r }) => r) };
+};
+
 export async function readXlsx(data: Uint8Array): Promise<Sheet[]> {
   const z = await JSZip.loadAsync(data);
   const wbf = z.file('xl/workbook.xml');
@@ -173,11 +192,33 @@ export async function readXlsx(data: Uint8Array): Promise<Sheet[]> {
     if (xfs) kids(xfs, 'xf').forEach((xf, i) => { const id = +(attr(xf, 'numFmtId') ?? 0); if (BUILTIN_DATE.has(id) || customDate.has(id)) dateXf.add(i); });
   }
   const sheets: Sheet[] = [];
+  const chartDocs = new Map<Anchor, Document>();
   for (const s of all(wb, 'sheet')) {
     const path = rels.get(s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') ?? '');
     const f = path && z.file(path);
     if (!f) continue;
     const ws = parse(await f.async('string'));
+    const anchors: Anchor[] = [];
+    try {
+      const wr = await readRels(z, path);
+      const dEl = all(ws, 'drawing')[0];
+      const dPath = dEl && wr.get(dEl.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') ?? '');
+      const df = dPath && z.file(dPath);
+      if (df) {
+        const dx = parse(await df.async('string')), dr = await readRels(z, dPath);
+        const RNS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+        const mk = (e: Element | undefined) => ({ c: +(e && kids(e, 'col')[0]?.textContent || 0), r: +(e && kids(e, 'row')[0]?.textContent || 0), dc: +(e && kids(e, 'colOff')[0]?.textContent || 0) / EMU, dr: +(e && kids(e, 'rowOff')[0]?.textContent || 0) / EMU });
+        for (const an of Array.from(dx.documentElement.children)) {
+          const f = mk(kids(an, 'from')[0]), t = kids(an, 'to')[0] ? mk(kids(an, 'to')[0]) : null, ex = kids(an, 'ext')[0];
+          const a: Anchor = { c0: f.c, r0: f.r, dc0: f.dc, dr0: f.dr, ...(t ? { c1: t.c, r1: t.r, dc1: t.dc, dr1: t.dr } : {}), ...(ex ? { w: +attr(ex, 'cx')! / EMU, h: +attr(ex, 'cy')! / EMU } : {}) };
+          const blip = all(an, 'blip')[0], rid = blip?.getAttributeNS(RNS, 'embed');
+          const ch = all(an, 'chart')[0], cid = ch?.getAttributeNS(RNS, 'id');
+          if (rid && dr.get(rid) && z.file(dr.get(rid)!)) a.image = { data: await z.file(dr.get(rid)!)!.async('uint8array'), ext: dr.get(rid)!.split('.').pop()!.toLowerCase() };
+          else if (cid && dr.get(cid) && z.file(dr.get(cid)!)) { chartDocs.set(a, parse(await z.file(dr.get(cid)!)!.async('string'))); a.chart = { kind: 'col', stacked: false, cats: [], series: [] }; }
+          if (a.image || a.chart) anchors.push(a);
+        }
+      }
+    } catch { /* a broken drawing part should not stop the sheet */ }
     const rows: (string | number | null)[][] = [];
     const styles = new Map<number, CellStyle>(), rowH = new Map<number, number>();
     const colW: number[] = [];
@@ -210,8 +251,18 @@ export async function readXlsx(data: Uint8Array): Promise<Sheet[]> {
       while (rows.length < ri) rows.push([]);
       rows[ri] = Array.from(cells, (x) => x ?? null);
     }
-    sheets.push({ name: attr(s, 'name') ?? `Sheet${sheets.length + 1}`, rows: rows.map((r) => r ?? []), styles, colW, rowH, merges, defColW: fp && attr(fp, 'defaultColWidth') ? +attr(fp, 'defaultColWidth')! : 8.43, defRowH: fp && attr(fp, 'defaultRowHeight') ? +attr(fp, 'defaultRowHeight')! : 15 });
+    sheets.push({ anchors, name: attr(s, 'name') ?? `Sheet${sheets.length + 1}`, rows: rows.map((r) => r ?? []), styles, colW, rowH, merges, defColW: fp && attr(fp, 'defaultColWidth') ? +attr(fp, 'defaultColWidth')! : 8.43, defRowH: fp && attr(fp, 'defaultRowHeight') ? +attr(fp, 'defaultRowHeight')! : 15 });
   }
+  const cn = (x: string) => [...x].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+  const look = (f: string) => {
+    const m = /^'?(.*?)'?!\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/.exec(f.replace(/^\(|\)$/g, ''));
+    const sh = m && sheets.find((q) => q.name === m[1]); if (!m || !sh) return null;
+    const c0 = cn(m[2]), r0 = +m[3] - 1, c1 = m[4] ? cn(m[4]) : c0, r1 = m[5] ? +m[5] - 1 : r0, out: (string | number | null)[] = [];
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) out.push(sh.rows[r]?.[c] ?? null);
+    return out;
+  };
+  for (const sh of sheets) for (const a of sh.anchors ?? []) { const dd = chartDocs.get(a); if (dd) a.chart = chartOf(dd, look) ?? undefined; }
+  sheets.forEach((sh) => { sh.anchors = (sh.anchors ?? []).filter((a) => a.image || a.chart); });
   return sheets;
 }
 

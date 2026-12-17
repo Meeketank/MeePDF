@@ -108,10 +108,11 @@ const fmtNum = (fmt: string, n: number) => fmt === 'lowerLetter' ? alpha(n) : fm
 
 type Tok =
   | { k: 't'; parts: { s: string; size: number }[]; font: PDFFont; sp: number; color: string; u: boolean; strike: boolean; hl?: string; rise: number; w: number; size: number; space: boolean; lh: number; ds: number }
-  | { k: 'i'; img: PDFImage; w: number; h: number; drop: number }
+  | { k: 'i'; img?: PDFImage; w: number; h: number; drop: number; abs?: Abs }
   | { k: 'gap'; w: number; leader?: string; size: number }
   | { k: 'br'; page: boolean }
   | { k: 'tab' };
+type Abs = { x: number; y: number; w: number; h: number; rh: string; rv: string; ah?: string; fill?: string; bd?: { w: number; color: string }; blocks?: Block[]; pad: number };
 type Item = { tok: Tok; x: number };
 type Line = { items: Item[]; h: number; base: number; extra: number; pageBreak: boolean };
 type PB = { kind: 'p'; lines: Line[]; before: number; after: number; keepNext: boolean; keepLines: boolean; pbb: boolean; widow: boolean; shade?: string; bdr?: Borders; x: number; width: number };
@@ -120,7 +121,7 @@ type Row = { cells: Cell[]; h: number; header: boolean };
 type TB = { kind: 't'; rows: Row[]; width: number; x: number };
 type Block = PB | TB;
 
-type Sec = { els: El[]; w: number; h: number; top: number; right: number; bottom: number; left: number; hdr: number; ftr: number; titlePg: boolean; start?: number; type: string; hrefs: Map<string, string>; frefs: Map<string, string> };
+type Sec = { cols: number; gap: number; els: El[]; w: number; h: number; top: number; right: number; bottom: number; left: number; hdr: number; ftr: number; titlePg: boolean; start?: number; type: string; hrefs: Map<string, string>; frefs: Map<string, string> };
 
 export type DocxPdfOpts = { page: 'doc' | 'a4' | 'letter'; landscape?: boolean; serif?: boolean };
 
@@ -259,7 +260,8 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
     const hrefs = new Map<string, string>(), frefs = new Map<string, string>();
     for (const r of kids(sp, 'headerReference')) hrefs.set(wv(r, 'type') ?? 'default', r.getAttributeNS(NS_R, 'id') ?? '');
     for (const r of kids(sp, 'footerReference')) frefs.set(wv(r, 'type') ?? 'default', r.getAttributeNS(NS_R, 'id') ?? '');
-    return { els, w: t(sz, 'w', 595.3), h: t(sz, 'h', 841.9), top: t(mg, 'top', 72), right: t(mg, 'right', 72), bottom: t(mg, 'bottom', 72), left: t(mg, 'left', 72), hdr: t(mg, 'header', 36), ftr: t(mg, 'footer', 36), titlePg: !!kid(sp, 'titlePg'), start: num(wv(kid(sp, 'pgNumType'), 'start')), type: wv(kid(sp, 'type')) ?? 'nextPage', hrefs, frefs };
+    const cl = kid(sp, 'cols');
+    return { cols: Math.max(1, Math.min(6, num(wv(cl, 'num')) ?? 1)), gap: (num(wv(cl, 'space')) ?? 720) / 20, els, w: t(sz, 'w', 595.3), h: t(sz, 'h', 841.9), top: t(mg, 'top', 72), right: t(mg, 'right', 72), bottom: t(mg, 'bottom', 72), left: t(mg, 'left', 72), hdr: t(mg, 'header', 36), ftr: t(mg, 'footer', 36), titlePg: !!kid(sp, 'titlePg'), start: num(wv(kid(sp, 'pgNumType'), 'start')), type: wv(kid(sp, 'type')) ?? 'nextPage', hrefs, frefs };
   };
   const secs: Sec[] = [];
   let acc: El[] = [];
@@ -352,6 +354,42 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
 
     const fields: { instr: string; result: boolean; page: boolean }[] = [];
     const skipping = () => fields.some((f) => f.result && f.page);
+    const addDrawing = async (x: El, ctx2: Ctx, out: Tok[][], left2: number, right2: number, avail2: number) => {
+      const ext = x.getElementsByTagNameNS(NS_WP, 'extent')[0];
+      if (!ext) return;
+      const anchor = x.getElementsByTagNameNS(NS_WP, 'anchor')[0];
+      let w = (num(ext.getAttribute('cx') ?? undefined) ?? 0) / 12700, h = (num(ext.getAttribute('cy') ?? undefined) ?? 0) / 12700;
+      if (!(w > 0 && h > 0)) return;
+      const wrapNone = anchor && (anchor.getAttribute('behindDoc') === '1' || anchor.getElementsByTagNameNS(NS_WP, 'wrapNone').length > 0);
+      let abs: Abs | undefined;
+      if (anchor && wrapNone) {
+        const pos = (n: string) => { const e = anchor.getElementsByTagNameNS(NS_WP, n)[0]; if (!e) return { rel: 'margin', off: 0, al: undefined as string | undefined }; const po = e.getElementsByTagNameNS(NS_WP, 'posOffset')[0], al = e.getElementsByTagNameNS(NS_WP, 'align')[0]; return { rel: e.getAttribute('relativeFrom') ?? 'margin', off: (num(po?.textContent ?? undefined) ?? 0) / 12700, al: al?.textContent ?? undefined }; };
+        const H = pos('positionH'), V = pos('positionV');
+        abs = { x: H.off, y: V.off, w, h, rh: H.rel, rv: V.rel, ah: H.al, pad: 0 };
+      }
+      const tx = x.getElementsByTagNameNS(NS_W, 'txbxContent')[0];
+      if (tx) {
+        if (!abs) abs = { x: 0, y: 0, w, h, rh: 'margin', rv: 'paragraph', pad: 0 };
+        abs.pad = 5.4;
+        const sp = Array.from(x.getElementsByTagNameNS('http://schemas.microsoft.com/office/word/2010/wordprocessingShape', 'spPr'))[0] ?? x.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/picture', 'spPr')[0];
+        const fl = sp && kid(sp, 'solidFill'), c = fl && kid(fl, 'srgbClr');
+        if (c) abs.fill = c.getAttribute('val') ?? undefined;
+        const ln = sp && kid(sp, 'ln'), lc = ln && kid(kid(ln, 'solidFill'), 'srgbClr');
+        if (ln && lc && !kid(ln, 'noFill')) abs.bd = { w: (num(ln.getAttribute('w') ?? undefined) ?? 9525) / 12700, color: lc.getAttribute('val') ?? '000000' };
+        abs.blocks = await buildBlocks(kids(tx, 'p').concat(kids(tx, 'tbl')), ctx2, Math.max(20, w - 2 * abs.pad));
+        out.push([{ k: 'i', w: 0, h: 0, drop: 0, abs }]);
+        return;
+      }
+      const blip = x.getElementsByTagNameNS(NS_A, 'blip')[0];
+      const rid = blip?.getAttributeNS(NS_R, 'embed');
+      if (!rid) return;
+      const img = await imageFor(ctx2.part, ctx2.rels, rid);
+      if (!img) return;
+      if (abs) { out.push([{ k: 'i', img, w: 0, h: 0, drop: 0, abs }]); return; }
+      const mx = Math.max(10, avail2 - left2 - right2);
+      if (w > mx) { h = h * mx / w; w = mx; }
+      out.push([{ k: 'i', img, w, h, drop: 0 }]);
+    };
     const walk = async (node: El) => {
       for (const c of Array.from(node.children)) {
         const ln = c.localName;
@@ -376,19 +414,9 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
             else if (xn === 'tab') units.push([{ k: 'tab' }]);
             else if (xn === 'br' || xn === 'cr') units.push([{ k: 'br', page: wv(x, 'type') === 'page' || wv(x, 'type') === 'column' }]);
             else if (xn === 'noBreakHyphen') { for (const u of await mkText('-', rp, ctx, g)) units.push(u); }
-            else if (xn === 'drawing') {
-              const ext = x.getElementsByTagNameNS(NS_WP, 'extent')[0];
-              const blip = x.getElementsByTagNameNS(NS_A, 'blip')[0];
-              const rid = blip?.getAttributeNS(NS_R, 'embed');
-              if (ext && rid) {
-                const img = await imageFor(ctx.part, ctx.rels, rid);
-                if (img) {
-                  let w = (num(ext.getAttribute('cx') ?? undefined) ?? 0) / 12700, h = (num(ext.getAttribute('cy') ?? undefined) ?? 0) / 12700;
-                  const mx = Math.max(10, avail - left - right);
-                  if (w > mx && w > 0) { h = h * mx / w; w = mx; }
-                  if (w > 0 && h > 0) units.push([{ k: 'i', img, w, h, drop: 0 }]);
-                }
-              }
+            else if (xn === 'drawing' || xn === 'AlternateContent') {
+              const dr = xn === 'drawing' ? x : (kid(x, 'Choice') ? Array.from(kid(x, 'Choice')!.getElementsByTagNameNS(NS_W, 'drawing'))[0] : undefined);
+              if (dr) await addDrawing(dr, ctx, units, left, right, avail);
             }
           }
         } else if (ln === 'fldSimple') {
@@ -579,6 +607,7 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
   const color = (hex: string) => rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255);
   const HL: Record<string, string> = { yellow: 'ffff00', green: '00ff00', cyan: '00ffff', magenta: 'ff00ff', blue: '0000ff', red: 'ff0000', lightGray: 'd3d3d3', darkGray: 'a9a9a9' };
 
+  const geo = { left: 0, top: 0, right: 0, w: 0 };
   function drawLines(page: PDFPage, pageH: number, ox: number, y: number, lines: Line[]) {
     for (const ln of lines) {
       const by = pageH - (y + ln.base);
@@ -598,7 +627,18 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
           }
           if (t.u) page.drawLine({ start: { x, y: by - t.size * 0.12 }, end: { x: x + t.w, y: by - t.size * 0.12 }, thickness: Math.max(0.4, t.size / 24), color: color(t.color) });
           if (t.strike) page.drawLine({ start: { x, y: by + t.size * 0.3 }, end: { x: x + t.w, y: by + t.size * 0.3 }, thickness: Math.max(0.4, t.size / 24), color: color(t.color) });
-        } else if (t.k === 'i') page.drawImage(t.img, { x, y: by - t.drop, width: t.w, height: t.h });
+        } else if (t.k === 'i' && t.abs) {
+          const a = t.abs, g = geo;
+          const bx = a.rh === 'page' ? 0 : a.rh === 'character' ? x : g.left;
+          const bw = a.rh === 'page' ? g.w : g.w - g.left - g.right;
+          const ax = a.ah === 'center' ? bx + (bw - a.w) / 2 : a.ah === 'right' ? bx + bw - a.w : bx + a.x;
+          const topPdf = a.rv === 'page' ? 0 : a.rv === 'margin' ? g.top : (pageH - by - ln.base);
+          const ay = pageH - (topPdf + a.y) - a.h;
+          if (a.fill) page.drawRectangle({ x: ax, y: ay, width: a.w, height: a.h, color: color(a.fill) });
+          if (a.bd) page.drawRectangle({ x: ax, y: ay, width: a.w, height: a.h, borderColor: color(a.bd.color), borderWidth: a.bd.w });
+          if (t.img) page.drawImage(t.img, { x: ax, y: ay, width: a.w, height: a.h });
+          if (a.blocks) { let yy = pageH - (ay + a.h) + a.pad; for (const bk of a.blocks) if (bk.kind === 'p') { yy += bk.before; drawLines(page, pageH, ax + a.pad, yy, bk.lines); yy += bk.lines.reduce((q, l) => q + l.h, 0) + bk.after; } }
+        } else if (t.k === 'i' && t.img) page.drawImage(t.img, { x, y: by - t.drop, width: t.w, height: t.h });
         else if (t.k === 'gap' && t.leader && t.leader !== 'none' && t.w > 6) {
           const ch = t.leader === 'underscore' ? '_' : t.leader === 'hyphen' ? '-' : '.';
           const f = fonts.get('s') ?? [...fonts.values()][0];
@@ -619,7 +659,7 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
     counters.clear();
     let page!: PDFPage;
     let pageH = 0, y = 0, bottom = 0, atTop = true, forced = true, pageNo = 0, secPageIdx = 0;
-    let sec!: Sec, width = 0;
+    let sec!: Sec, width = 0, colIdx = 0, colX = 0, colTop = 0;
     const inherit = { h: new Map<string, string>(), f: new Map<string, string>() };
     const partCache = new Map<string, { x: Document; rels: Map<string, string>; path: string } | null>();
     const partOf = async (rid: string, rels: Map<string, string>) => {
@@ -652,13 +692,16 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
     };
 
     const newPage = async (isForced: boolean) => {
-      page = pdf.addPage([sec.w, sec.h]);
+      if (!isForced && sec.cols > 1 && colIdx < sec.cols - 1) { colIdx++; colX = sec.left + colIdx * (width + sec.gap); y = colTop; atTop = true; forced = false; return; }
+      colIdx = 0; colX = sec.left;
+      page = pdf.addPage([sec.w, sec.h]); geo.left = sec.left; geo.top = sec.top; geo.right = sec.right; geo.w = sec.w;
       pageH = sec.h; pageNo++; secPageIdx = sec.start != null && secPageIdx === -1 ? 0 : secPageIdx;
       const hd = await hf('h'), ft = await hf('f');
       paintBlocks(hd.blocks, sec.left, sec.hdr);
       paintBlocks(ft.blocks, sec.left, sec.h - sec.ftr - ft.h);
       y = Math.max(sec.top, hd.blocks.length ? sec.hdr + hd.h + 2 : 0);
       bottom = sec.h - Math.max(sec.bottom, ft.blocks.length ? sec.ftr + ft.h + 2 : 0);
+      colTop = y;
       atTop = true; forced = isForced;
       secPageIdx++;
       if (tableHead && !isForced) { for (const r of tableHead.rows) paintRow(tableHead.tbl, r); }
@@ -667,7 +710,7 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
     const paintRow = (tb: TB, row: Row) => {
       const padL = (tb.rows as unknown as { pad: number[] }).pad[0], padT = (tb.rows as unknown as { pad: number[] }).pad[1];
       for (const c of row.cells) {
-        const x0 = sec.left + tb.x + c.x, top = pageH - y;
+        const x0 = colX + tb.x + c.x, top = pageH - y;
         if (c.fill) page.drawRectangle({ x: x0, y: top - row.h, width: c.w, height: row.h, color: color(c.fill) });
         let yy = y + padT;
         let prevAfter = 0;
@@ -694,7 +737,7 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
       // the page size or margins can be overridden by the options
       if (opt.page !== 'doc') { const [pw, ph] = opt.page === 'letter' ? [612, 792] : [595.28, 841.89]; const k = Math.min(1, pw / sec.w); sec = { ...sec, w: pw, h: ph, left: sec.left * k, right: sec.right * k, top: sec.top * k, bottom: sec.bottom * k }; }
       if (opt.landscape && sec.w < sec.h) sec = { ...sec, w: sec.h, h: sec.w };
-      width = Math.max(50, sec.w - sec.left - sec.right);
+      width = Math.max(50, (sec.w - sec.left - sec.right - (sec.cols - 1) * sec.gap) / sec.cols);
       const continuous = !first && sec.type === 'continuous' && page && pageH === sec.h;
       if (sec.start != null) pageNo = sec.start - 1 - (continuous ? 0 : 0);
       if (!continuous) { secPageIdx = 0; if (sec.start != null) pageNo = sec.start - 1; else if (first) pageNo = 0; }
@@ -703,6 +746,7 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
       void blocks;
       if (!continuous) { if (!first && page && sec.start == null) { /* pageNo continues */ } await newPage(true); }
       first = false;
+      colIdx = 0; colX = sec.left; if (continuous) colTop = y;
       for (let bi = 0; bi < blocks.length; bi++) {
         const b = blocks[bi];
         if (b.kind === 'p') {
@@ -742,10 +786,10 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
             }
             y += before; before = 0;
             const lines = b.lines.slice(from, from + k);
-            if (b.shade) page.drawRectangle({ x: sec.left, y: pageH - y - lines.reduce((a, l) => a + l.h, 0), width, height: lines.reduce((a, l) => a + l.h, 0), color: color(b.shade) });
-            drawLines(page, pageH, sec.left, y, lines);
+            if (b.shade) page.drawRectangle({ x: colX, y: pageH - y - lines.reduce((a, l) => a + l.h, 0), width, height: lines.reduce((a, l) => a + l.h, 0), color: color(b.shade) });
+            drawLines(page, pageH, colX, y, lines);
             const lh = lines.reduce((a, l) => a + l.h, 0);
-            const bl = (bd: { w: number; color: string } | undefined, yy: number) => { if (bd && bd.w) page.drawLine({ start: { x: sec.left, y: pageH - yy }, end: { x: sec.left + width, y: pageH - yy }, thickness: bd.w, color: color(bd.color) }); };
+            const bl = (bd: { w: number; color: string } | undefined, yy: number) => { if (bd && bd.w) page.drawLine({ start: { x: colX, y: pageH - yy }, end: { x: colX + width, y: pageH - yy }, thickness: bd.w, color: color(bd.color) }); };
             if (from === 0) bl(b.bdr?.top, y);
             if (from + k >= total) bl(b.bdr?.bottom, y + lh + 1);
             y += lh;
