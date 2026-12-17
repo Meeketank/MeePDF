@@ -36,7 +36,7 @@ export async function writeDocx(paras: DocPara[]): Promise<Uint8Array> {
   return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
-export type SlideBox = { x: number; y: number; w: number; h: number; text?: string; size?: number; bold?: boolean; image?: { data: Uint8Array; ext: 'jpg' | 'png' } };
+export type SlideBox = { x: number; y: number; w: number; h: number; text?: string; size?: number; bold?: boolean; italic?: boolean; color?: string; face?: string; image?: { data: Uint8Array; ext: 'jpg' | 'png' } };
 export type SlideSpec = { w: number; h: number; boxes: SlideBox[] }; // points
 
 const THEME = `${XML}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="MeePDF"><a:themeElements><a:clrScheme name="MeePDF"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F2937"/></a:dk2><a:lt2><a:srgbClr val="F3F4F6"/></a:lt2><a:accent1><a:srgbClr val="2F5FA7"/></a:accent1><a:accent2><a:srgbClr val="5B8FD6"/></a:accent2><a:accent3><a:srgbClr val="6B7280"/></a:accent3><a:accent4><a:srgbClr val="9CA3AF"/></a:accent4><a:accent5><a:srgbClr val="4B5563"/></a:accent5><a:accent6><a:srgbClr val="374151"/></a:accent6><a:hlink><a:srgbClr val="2F5FA7"/></a:hlink><a:folHlink><a:srgbClr val="6B7280"/></a:folHlink></a:clrScheme><a:fontScheme name="MeePDF"><a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="MeePDF"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
@@ -69,7 +69,7 @@ export async function writePptx(slides: SlideSpec[]): Promise<Uint8Array> {
         return `<p:pic><p:nvPicPr><p:cNvPr id="${id++}" name="Picture ${m}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm>${off}</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
       }
       const sz = Math.round((b.size ?? 12) * 100);
-      return `<p:sp><p:nvSpPr><p:cNvPr id="${id++}" name="Text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm>${off}</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="${sz}" b="${b.bold ? 1 : 0}"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:rPr><a:t>${esc(b.text ?? '')}</a:t></a:r></a:p></p:txBody></p:sp>`;
+      return `<p:sp><p:nvSpPr><p:cNvPr id="${id++}" name="Text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm>${off}</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="${sz}" b="${b.bold ? 1 : 0}" i="${b.italic ? 1 : 0}"><a:solidFill><a:srgbClr val="${b.color ?? '000000'}"/></a:solidFill>${b.face ? `<a:latin typeface="${esc(b.face)}"/>` : ''}</a:rPr><a:t>${esc(b.text ?? '')}</a:t></a:r></a:p></p:txBody></p:sp>`;
     }).join('');
     z.file(`ppt/slides/slide${i + 1}.xml`, `${XML}<p:sld ${P}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
     z.file(`ppt/slides/_rels/slide${i + 1}.xml.rels`, `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
@@ -77,7 +77,8 @@ export async function writePptx(slides: SlideSpec[]): Promise<Uint8Array> {
   return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
-export type Sheet = { name: string; rows: (string | number | null)[][] };
+export type CellStyle = { b?: boolean; i?: boolean; sz?: number; color?: string; face?: string; fill?: string; bd?: [boolean, boolean, boolean, boolean]; h?: 'left' | 'center' | 'right'; wrap?: boolean; fmt?: string };
+export type Sheet = { name: string; rows: (string | number | null)[][]; styles?: Map<number, CellStyle>; colW?: number[]; defColW?: number; rowH?: Map<number, number>; defRowH?: number; merges?: [number, number, number, number][] };
 const colName = (i: number) => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };
 
 export async function writeXlsx(sheets: Sheet[]): Promise<Uint8Array> {
@@ -140,12 +141,35 @@ export async function readXlsx(data: Uint8Array): Promise<Sheet[]> {
   const ssf = z.file('xl/sharedStrings.xml');
   if (ssf) for (const si of all(parse(await ssf.async('string')), 'si')) shared.push(all(si, 't').map((t) => t.textContent ?? '').join(''));
   const dateXf = new Set<number>();
+  const xfStyle: CellStyle[] = [];
   const stf = z.file('xl/styles.xml');
   if (stf) {
     const st = parse(await stf.async('string'));
     const customDate = new Set<number>();
     for (const nf of all(st, 'numFmt')) if (/[ymd]/i.test((attr(nf, 'formatCode') ?? '').replace(/"[^"]*"|\[[^\]]*\]|\\./g, ''))) customDate.add(+attr(nf, 'numFmtId')!);
     const xfs = all(st, 'cellXfs')[0];
+    const themeF = z.file('xl/theme/theme1.xml');
+    const th = themeF ? parse(await themeF.async('string')) : null;
+    const tcol = (i: number) => { const names = ['lt1', 'dk1', 'lt2', 'dk2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6']; const e = th && all(th, names[i] ?? 'dk1')[0]; return (e && (all(e, 'srgbClr')[0]?.getAttribute('val') ?? all(e, 'sysClr')[0]?.getAttribute('lastClr'))) || undefined; };
+    const tint = (hex: string, t: number) => { const n = parseInt(hex, 16); const f = (c: number) => Math.max(0, Math.min(255, Math.round(t > 0 ? c + (255 - c) * t : c * (1 + t)))); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => f(c).toString(16).padStart(2, '0')).join('').toUpperCase(); };
+    const colEl = (e: Element | undefined) => { if (!e) return undefined; const rgbv = attr(e, 'rgb'); let c = rgbv ? rgbv.slice(-6) : attr(e, 'theme') ? tcol(+attr(e, 'theme')!) : undefined; if (c && attr(e, 'tint')) c = tint(c, +attr(e, 'tint')!); return c; };
+    const fontsEl = all(st, 'fonts')[0], fillsEl = all(st, 'fills')[0], bordersEl = all(st, 'borders')[0];
+    const fonts = fontsEl ? kids(fontsEl, 'font') : [], fills = fillsEl ? kids(fillsEl, 'fill') : [], borders = bordersEl ? kids(bordersEl, 'border') : [];
+    const fmts = new Map<number, string>(); for (const nf of all(st, 'numFmt')) fmts.set(+attr(nf, 'numFmtId')!, attr(nf, 'formatCode') ?? '');
+    const BUILTIN_FMT: Record<number, string> = { 1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00', 9: '0%', 10: '0.00%' };
+    if (xfs) kids(xfs, 'xf').forEach((xf, i) => {
+      const f = fonts[+(attr(xf, 'fontId') ?? 0)], fl = fills[+(attr(xf, 'fillId') ?? 0)], bd = borders[+(attr(xf, 'borderId') ?? 0)], al = kids(xf, 'alignment')[0];
+      const pf = fl && kids(fl, 'patternFill')[0];
+      const side = (n: string) => { const e = bd && kids(bd, n)[0]; return !!e && !!attr(e, 'style'); };
+      const id = +(attr(xf, 'numFmtId') ?? 0);
+      const h = al ? attr(al, 'horizontal') : null;
+      xfStyle[i] = {
+        b: !!(f && kids(f, 'b')[0] && attr(kids(f, 'b')[0], 'val') !== '0'), i: !!(f && kids(f, 'i')[0] && attr(kids(f, 'i')[0], 'val') !== '0'),
+        sz: f && kids(f, 'sz')[0] ? +attr(kids(f, 'sz')[0], 'val')! : undefined, color: colEl(f && kids(f, 'color')[0]), face: f && kids(f, 'name')[0] ? attr(kids(f, 'name')[0], 'val') ?? undefined : undefined,
+        fill: pf && attr(pf, 'patternType') === 'solid' ? colEl(kids(pf, 'fgColor')[0]) : undefined, bd: bd ? [side('left'), side('right'), side('top'), side('bottom')] : undefined,
+        h: h === 'center' || h === 'right' || h === 'left' ? h : undefined, wrap: !!al && attr(al, 'wrapText') === '1', fmt: fmts.get(id) ?? BUILTIN_FMT[id],
+      };
+    });
     if (xfs) kids(xfs, 'xf').forEach((xf, i) => { const id = +(attr(xf, 'numFmtId') ?? 0); if (BUILTIN_DATE.has(id) || customDate.has(id)) dateXf.add(i); });
   }
   const sheets: Sheet[] = [];
@@ -155,8 +179,14 @@ export async function readXlsx(data: Uint8Array): Promise<Sheet[]> {
     if (!f) continue;
     const ws = parse(await f.async('string'));
     const rows: (string | number | null)[][] = [];
+    const styles = new Map<number, CellStyle>(), rowH = new Map<number, number>();
+    const colW: number[] = [];
+    for (const c of all(ws, 'col')) for (let k = +attr(c, 'min')!; k <= Math.min(+attr(c, 'max')!, 200); k++) colW[k - 1] = +attr(c, 'width')!;
+    const fp = all(ws, 'sheetFormatPr')[0];
+    const merges = all(ws, 'mergeCell').map((m) => { const mm = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(attr(m, 'ref') ?? ''); const cn = (x: string) => [...x].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1; return mm ? [+mm[2] - 1, cn(mm[1]), +mm[4] - 1, cn(mm[3])] as [number, number, number, number] : null; }).filter((m): m is [number, number, number, number] => !!m);
     for (const row of all(ws, 'row')) {
       const ri = +(attr(row, 'r') ?? rows.length + 1) - 1;
+      if (attr(row, 'ht')) rowH.set(ri, +attr(row, 'ht')!);
       const cells: (string | number | null)[] = [];
       for (const c of kids(row, 'c')) {
         const ref = attr(c, 'r') ?? '';
@@ -175,16 +205,17 @@ export async function readXlsx(data: Uint8Array): Promise<Sheet[]> {
           if (dateXf.has(+(attr(c, 's') ?? -1))) val = serialToIso(+v);
         }
         cells[ci] = val;
+        const sx = xfStyle[+(attr(c, 's') ?? 0)]; if (sx) styles.set(ri * 1000 + ci, sx);
       }
       while (rows.length < ri) rows.push([]);
       rows[ri] = Array.from(cells, (x) => x ?? null);
     }
-    sheets.push({ name: attr(s, 'name') ?? `Sheet${sheets.length + 1}`, rows: rows.map((r) => r ?? []) });
+    sheets.push({ name: attr(s, 'name') ?? `Sheet${sheets.length + 1}`, rows: rows.map((r) => r ?? []), styles, colW, rowH, merges, defColW: fp && attr(fp, 'defaultColWidth') ? +attr(fp, 'defaultColWidth')! : 8.43, defRowH: fp && attr(fp, 'defaultRowHeight') ? +attr(fp, 'defaultRowHeight')! : 15 });
   }
   return sheets;
 }
 
-export type PptShape = { x: number; y: number; w: number; h: number; paras: { text: string; size: number; bold: boolean }[]; fill?: string; image?: { data: Uint8Array; ext: string } };
+export type PptShape = { x: number; y: number; w: number; h: number; paras: { text: string; size: number; bold: boolean; italic?: boolean; color?: string; face?: string; align?: 'l' | 'ctr' | 'r' | 'just' }[]; fill?: string; image?: { data: Uint8Array; ext: string } };
 export type PptSlide = { w: number; h: number; shapes: PptShape[]; bg?: string };
 
 export async function readPptx(data: Uint8Array): Promise<PptSlide[]> {
@@ -224,6 +255,7 @@ export async function readPptx(data: Uint8Array): Promise<PptSlide[]> {
       const sc = all(holder, 'schemeClr')[0]; if (sc) { const v = sc.getAttribute('val') ?? ''; return themeColor(SCHEME[v] ?? v); }
       return undefined;
     };
+    const themeFont = (k: string) => { const t = theme && all(theme, k)[0]; return (t && all(t, 'latin')[0]?.getAttribute('typeface')) || undefined; };
     const phOf = (sp: Element) => { const ph = all(sp, 'ph')[0]; return ph ? { type: ph.getAttribute('type') ?? 'body', idx: ph.getAttribute('idx') } : null; };
     const inherit = (sp: Element) => {
       const ph = phOf(sp); if (!ph) return null;
@@ -240,7 +272,11 @@ export async function readPptx(data: Uint8Array): Promise<PptSlide[]> {
       const paras = all(sp, 'p').map((p) => {
         const runs = all(p, 'r');
         const rp = runs[0] && all(runs[0], 'rPr')[0];
-        return { text: runs.map((r) => all(r, 't').map((t) => t.textContent ?? '').join('')).join('') || all(p, 't').map((t) => t.textContent ?? '').join(''), size: rp?.getAttribute('sz') ? +rp.getAttribute('sz')! / 100 : /title/i.test(phOf(sp)?.type ?? '') ? 36 : 18, bold: rp?.getAttribute('b') === '1' };
+        const algn = all(p, 'pPr')[0]?.getAttribute('algn') as 'l' | 'ctr' | 'r' | 'just' | null;
+        let face = rp && all(rp, 'latin')[0]?.getAttribute('typeface') || undefined;
+        if (face && /^\+mj/.test(face)) face = themeFont('majorFont'); else if (face && /^\+mn/.test(face)) face = themeFont('minorFont');
+        const color = (rp && colorOf(kids(rp, 'solidFill')[0])) || undefined;
+        return { align: algn ?? undefined, face: face ?? themeFont(/title/i.test(phOf(sp)?.type ?? '') ? 'majorFont' : 'minorFont'), color, italic: rp?.getAttribute('i') === '1', text: runs.map((r) => all(r, 't').map((t) => t.textContent ?? '').join('')).join('') || all(p, 't').map((t) => t.textContent ?? '').join(''), size: rp?.getAttribute('sz') ? +rp.getAttribute('sz')! / 100 : /title/i.test(phOf(sp)?.type ?? '') ? 36 : 18, bold: rp?.getAttribute('b') === '1' };
       }).filter((p) => p.text.trim());
       const spPr = kids(sp, 'spPr')[0];
       const fillEl = spPr && kids(spPr, 'solidFill')[0];
@@ -258,7 +294,13 @@ export async function readPptx(data: Uint8Array): Promise<PptSlide[]> {
       if (!box || !mf) continue;
       shapes.push({ ...box, paras: [], image: { data: await mf.async('uint8array'), ext: target.split('.').pop()!.toLowerCase() } });
     }
-    slides.push({ w: W, h: H, shapes });
+    let bg: string | undefined;
+    for (const doc2 of [sx, layoutX, masterX]) {
+      const b = doc2 && all(doc2, 'bg')[0]; if (!b) continue;
+      bg = colorOf(all(b, 'bgPr')[0] ? kids(all(b, 'bgPr')[0], 'solidFill')[0] : all(b, 'bgRef')[0]);
+      if (bg) break;
+    }
+    slides.push({ w: W, h: H, shapes, bg });
   }
   return slides;
 }

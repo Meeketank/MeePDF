@@ -65,7 +65,7 @@ const measure = (s: string, size: number, fam: 'r' | 's' | 'm', b: boolean, i: b
   return mctx.measureText(s).width * size / 100;
 };
 /** 'BAAAAA+CrimsonText-Italic' becomes 'Crimson Text'. */
-const faceName = (face?: string) => {
+export const faceName = (face?: string) => {
   if (!face) return undefined;
   let n = face.replace(/^[A-Z]{6}\+/, '').replace(/[-,](Regular|Bold|Italic|Oblique|BoldItalic|BoldOblique|Light|Medium|SemiBold|Black|Roman|Book|It)+.*$/i, '').replace(/(PS)?MT$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').trim();
   if (/^(g_d\d|f\d|font)/i.test(n) || n.length < 3) n = '';

@@ -3,18 +3,18 @@ import { PDFDocument } from 'pdf-lib';
 import mammoth from 'mammoth';
 import { allText, baseName, bytesOf, canvasBlob, cellsOf, isRow, openPdf, pdfOut, renderPage, type Out, type PageText } from '../core/pdf';
 import { htmlToPdf } from '../core/htmlpdf';
+import { xlsxToPdf } from '../core/xlsxpdf';
 import { docxToPdf } from '../core/docxpdf';
-import { layoutDocument, placedImages } from '../core/pdfdocx';
-import { ttfFor } from '../core/fonts';
+import { faceName, layoutDocument, placedImages } from '../core/pdfdocx';
+import { customSets, embedOpenFont, metrics, ttfFor } from '../core/fonts';
 import { readPptx, readXlsx, writeDocx, writeDocxLayout, writePptx, writeXlsx, type DocPara, type SlideSpec } from '../core/ooxml';
 import { canEncode, textImage } from '../core/text';
 import { ocrCanvas } from '../core/ocr';
-import { StandardFonts, rgb } from 'pdf-lib';
+import { StandardFonts, rgb, type PDFFont } from 'pdf-lib';
 import { num, str, type Tool } from './types';
 
 const PDF = '.pdf,application/pdf';
 const jpgBytes = async (c: HTMLCanvasElement, q = 0.85) => new Uint8Array(await (await canvasBlob(c, 'image/jpeg', q)).arrayBuffer());
-const escHtml = (s: string) => s.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]!);
 
 /* ------------------------------- JPG to PDF ------------------------------- */
 export const jpgToPdf: Tool = {
@@ -262,7 +262,7 @@ export const pdfToPpt: Tool = {
   id: 'pdf2ppt', name: 'PDF to PowerPoint', cat: 'from', perFile: true, accept: PDF, step: true,
   desc: 'Turn your PDF files into PPTX slideshows.',
   glyph: '<path d="M10 16V8h3a2.2 2.2 0 0 1 0 4.4h-3"/>',
-  partial: 'Editable mode places each line as a text box and drops pictures and shapes. Picture mode keeps the look exactly but is not editable.',
+  partial: 'Editable mode places each line as a text box with its colour, font name, bold and italic, and drops pictures and shapes. Picture mode keeps the look exactly but is not editable.',
   opts: [{ id: 'mode', label: 'Slides', type: 'select', def: 'text', choices: [['text', 'Editable text boxes'], ['img', 'Page pictures, exact look']] }],
   run: async (files, o, ctx) => {
     const doc = await openPdf(await bytesOf(files[0]));
@@ -274,8 +274,8 @@ export const pdfToPpt: Tool = {
       const s: SlideSpec = { w: vp.width, h: vp.height, boxes: [] };
       if (o.mode === 'img') s.boxes.push({ x: 0, y: 0, w: vp.width, h: vp.height, image: { data: await jpgBytes(await renderPage(doc, i, 2), 0.85), ext: 'jpg' } });
       else {
-        const t = await (await import('../core/pdf')).pageText(doc, i);
-        for (const l of t.lines) s.boxes.push({ x: l.x, y: l.y - l.size, w: Math.max(l.w * 1.15, 20), h: l.size * 1.4, text: l.text, size: Math.max(6, Math.round(l.size)), bold: l.bold });
+        const t = await (await import('../core/pdf')).pageText(doc, i, true);
+        for (const l of t.lines) { const it = l.items[0]; s.boxes.push({ x: l.x, y: l.y - l.size, w: Math.max(l.w * 1.15, 20), h: l.size * 1.4, text: l.text, size: Math.max(6, Math.round(l.size)), bold: l.bold, italic: !!it?.italic, color: it?.color && it.color !== '000000' ? it.color : undefined, face: faceName(it?.face) }); }
       }
       slides.push(s);
     }
@@ -340,16 +340,13 @@ export const excelToPdf: Tool = {
   id: 'excel2pdf', name: 'Excel to PDF', cat: 'to', multi: true, perFile: true, accept: '.xlsx,.xlsm', step: true,
   desc: 'Make spreadsheets easy to read by converting them to PDF.',
   glyph: '<path d="M9 8l6 8M15 8l-6 8"/>',
-  partial: 'Cell values are printed as tables, one block per sheet. Formulas show their results. Charts, colors and cell formatting are not reproduced. Old .xls is not supported.',
-  opts: [...pageOpts.map((p) => (p.id === 'land' ? { ...p, def: true } : p))],
+  partial: 'Each sheet is drawn as a grid with its real column widths, row heights, fills, borders, fonts, colours, alignment, merged cells and number formats. Formulas show their last saved result. Charts, pictures, conditional formatting and date formats are not reproduced. Old .xls is not supported.',
+  opts: [...pageOpts.map((p) => (p.id === 'land' ? { ...p, def: true } : p)), { id: 'fit', label: 'Shrink wide sheets to fit the page width', type: 'check', def: true }],
   run: async (files, o) => {
     const sheets = await readXlsx(await bytesOf(files[0]));
-    const html = sheets.map((s) => {
-      const rows = s.rows.filter((r) => r.some((c) => c !== null && c !== ''));
-      const w = Math.max(1, ...rows.map((r) => r.length));
-      return `<h2>${escHtml(s.name)}</h2><table>${rows.map((r, ri) => `<tr>${Array.from({ length: w }, (_, i) => `<${ri === 0 ? 'th' : 'td'}>${escHtml(String(r[i] ?? ''))}</${ri === 0 ? 'th' : 'td'}>`).join('')}</tr>`).join('')}</table>`;
-    }).join('');
-    return [pdfOut(`${baseName(files[0].name)}.pdf`, await htmlToPdf(html, { page: o.page as 'a4', landscape: !!o.land, baseSize: 10 }))];
+    const dims = o.page === 'letter' ? [612, 792] : [595.28, 841.89];
+    const [pw, ph] = o.land ? [dims[1], dims[0]] : dims;
+    return [pdfOut(`${baseName(files[0].name)}.pdf`, await xlsxToPdf(sheets, { w: pw, h: ph, fit: !!o.fit }))];
   },
 };
 
@@ -357,19 +354,28 @@ export const pptToPdf: Tool = {
   id: 'ppt2pdf', name: 'PowerPoint to PDF', cat: 'to', multi: true, perFile: true, accept: '.pptx', step: true,
   desc: 'Make PPTX slideshows easy to view by converting them to PDF.',
   glyph: '<path d="M10 16V8h3a2.2 2.2 0 0 1 0 4.4h-3"/>',
-  partial: 'Handles .pptx only. Text boxes, pictures and solid shapes are placed where they sit on the slide. Themes, gradients, charts, SmartArt and animations are not drawn.',
+  partial: 'Handles .pptx only. Text boxes, pictures and solid shapes are placed where they sit on the slide. Text keeps its colour, alignment, bold and italic, and the slide background colour is drawn. Fonts are matched to the closest bundled open font when yours is not one of them. Gradients, charts, SmartArt, bullets and animations are not drawn.',
   run: async (files, _o, ctx) => {
     const slides = await readPptx(await bytesOf(files[0]));
     if (!slides.length) throw new Error('No slides were found.');
     const d = await PDFDocument.create();
-    const fR = await d.embedFont(StandardFonts.Helvetica), fB = await d.embedFont(StandardFonts.HelveticaBold);
+    const std = { r: await d.embedFont(StandardFonts.Helvetica), b: await d.embedFont(StandardFonts.HelveticaBold), i: await d.embedFont(StandardFonts.HelveticaOblique), bi: await d.embedFont(StandardFonts.HelveticaBoldOblique) };
+    const cache = new Map<string, Awaited<ReturnType<typeof embedOpenFont>>>();
+    const fontFor = async (face: string | undefined, b: boolean, i: boolean) => {
+      const key = `${face}|${b}|${i}`;
+      if (!cache.has(key)) cache.set(key, await embedOpenFont(d, face, b, i).catch(() => null));
+      return cache.get(key) ?? (b ? (i ? std.bi : std.b) : i ? std.i : std.r);
+    };
+    const fits = (f: PDFFont, t: string) => { const set = customSets.get(f); return set ? [...t].every((c) => set.has(c.codePointAt(0)!)) : canEncode(f, t); };
+    const hex = (c?: string) => { const n = parseInt(c ?? '000000', 16); return rgb((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
     let k = 0;
     for (const s of slides) {
       ctx.progress(k++ / slides.length, `Slide ${k} of ${slides.length}`);
       const page = d.addPage([s.w, s.h]);
+      if (s.bg) page.drawRectangle({ x: 0, y: 0, width: s.w, height: s.h, color: hex(s.bg) });
       for (const sh of s.shapes) {
         const y0 = s.h - sh.y - sh.h;
-        if (sh.fill) { const n = parseInt(sh.fill, 16); page.drawRectangle({ x: sh.x, y: y0, width: sh.w, height: sh.h, color: rgb((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255) }); }
+        if (sh.fill) page.drawRectangle({ x: sh.x, y: y0, width: sh.w, height: sh.h, color: hex(sh.fill) });
         if (sh.image) {
           try {
             const bytes = sh.image.ext === 'png' ? sh.image.data : sh.image.ext === 'jpg' || sh.image.ext === 'jpeg' ? sh.image.data : null;
@@ -379,16 +385,20 @@ export const pptToPdf: Tool = {
         let ty = s.h - sh.y;
         for (const p of sh.paras) {
           let size = p.size;
-          const font = p.bold ? fB : fR;
+          const font = await fontFor(p.face, p.bold, !!p.italic);
+          const lh = () => size * (metrics.get(font)?.lh ?? 1.2);
           const words = p.text.split(/\s+/);
           const lines: string[] = [];
-          const wrap = () => { lines.length = 0; let cur = ''; for (const w of words) { const t = cur ? `${cur} ${w}` : w; if (!canEncode(font, t) || font.widthOfTextAtSize(t, size) <= sh.w || !cur) cur = t; else { lines.push(cur); cur = w; } } if (cur) lines.push(cur); };
+          const wrap = () => { lines.length = 0; let cur = ''; for (const w of words) { const t = cur ? `${cur} ${w}` : w; if (!fits(font, t) || font.widthOfTextAtSize(t, size) <= sh.w || !cur) cur = t; else { lines.push(cur); cur = w; } } if (cur) lines.push(cur); };
           wrap();
-          while (size > 6 && lines.length * size * 1.2 > Math.max(sh.h, size * 1.3) * 1.6) { size -= 1; wrap(); }
+          while (size > 6 && lines.length * lh() > Math.max(sh.h, size * 1.3) * 1.6) { size -= 1; wrap(); }
           for (const ln of lines) {
-            ty -= size * 1.2;
-            if (canEncode(font, ln)) page.drawText(ln, { x: sh.x, y: ty + size * 0.2, size, font });
-            else { const im = await textImage(ln, size, '#000000', p.bold); page.drawImage(await d.embedPng(im.png), { x: sh.x, y: ty, width: im.w, height: im.h }); }
+            ty -= lh();
+            const w = fits(font, ln) ? font.widthOfTextAtSize(ln, size) : sh.w;
+            const x = p.align === 'ctr' ? sh.x + (sh.w - w) / 2 : p.align === 'r' ? sh.x + sh.w - w : sh.x;
+            const base = ty + (metrics.get(font)?.ds ?? 0.2) * size;
+            if (fits(font, ln)) page.drawText(ln, { x, y: base, size, font, color: hex(p.color) });
+            else { const im = await textImage(ln, size, '#' + (p.color ?? '000000'), p.bold, !!p.italic); page.drawImage(await d.embedPng(im.png), { x: p.align === 'ctr' ? sh.x + (sh.w - im.w) / 2 : sh.x, y: ty, width: im.w, height: im.h }); }
           }
         }
       }
