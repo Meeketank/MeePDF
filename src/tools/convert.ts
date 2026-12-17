@@ -4,7 +4,8 @@ import mammoth from 'mammoth';
 import { allText, baseName, bytesOf, canvasBlob, cellsOf, isRow, openPdf, pdfOut, renderPage, type Out, type PageText } from '../core/pdf';
 import { htmlToPdf } from '../core/htmlpdf';
 import { docxToPdf } from '../core/docxpdf';
-import { readPptx, readXlsx, writeDocx, writePptx, writeXlsx, type DocPara, type SlideSpec } from '../core/ooxml';
+import { layoutDocument, placedImages } from '../core/pdfdocx';
+import { readPptx, readXlsx, writeDocx, writeDocxLayout, writePptx, writeXlsx, type DocPara, type SlideSpec } from '../core/ooxml';
 import { canEncode, textImage } from '../core/text';
 import { ocrCanvas } from '../core/ocr';
 import { StandardFonts, rgb } from 'pdf-lib';
@@ -193,15 +194,30 @@ export const pdfToWord: Tool = {
   id: 'pdf2word', name: 'PDF to Word', cat: 'from', perFile: true, accept: PDF, step: true,
   desc: 'Convert your PDF into an editable DOCX document.',
   glyph: '<path d="M8 9l1.5 6L12 10l2.5 5L16 9"/>',
-  partial: 'Text, headings, lists and scanned pages are carried over. Exact page layout, columns and tables are not rebuilt, so it is not a pixel match.',
+  partial: 'Keeps the page size, margins, alignment, indents, spacing, bold and italic, pictures, headers, footers and page numbers. Text colour, letter spacing and the exact fonts are not in a PDF, so black Times or Arial is used. Columns are read as one flow. Scanned pages are read with OCR, which gives plain paragraphs.',
   opts: [
     { id: 'scan', label: 'Pages without text', type: 'select', def: 'ocr', choices: [['ocr', 'Read them with OCR (English)'], ['img', 'Keep them as pictures'], ['skip', 'Skip them']] },
-    { id: 'pb', label: 'Keep each PDF page on its own Word page', type: 'check', def: false },
+    { id: 'pb', label: 'Keep each PDF page on its own Word page', type: 'check', def: true },
   ],
   run: async (files, o, ctx) => {
     const doc = await openPdf(await bytesOf(files[0]));
     const paras: DocPara[] = [];
     const pages = await allText(doc);
+    const scanned = pages.map((p) => !p.lines.length);
+    if (!scanned.every(Boolean) && !(scanned.some(Boolean) && o.scan === 'ocr')) {
+      const imgs: Awaited<ReturnType<typeof placedImages>>[] = [];
+      for (let i = 0; i < doc.numPages; i++) {
+        ctx.progress(i / doc.numPages * 0.8, `Page ${i + 1} of ${doc.numPages}`);
+        if (scanned[i] && o.scan === 'img') { const c = await renderPage(doc, i + 1, 2); imgs.push([{ x: 0, top: 0, w: pages[i].width, h: pages[i].height, canvas: c }]); }
+        else imgs.push(scanned[i] ? [] : await placedImages(doc, i + 1));
+      }
+      const lay = layoutDocument(pages, imgs, !!o.pb);
+      for (const p of lay.paras as (typeof lay.paras[number] & { _c?: HTMLCanvasElement })[]) {
+        if (p.image && p._c) p.image.data = new Uint8Array(await (await canvasBlob(p._c, p.image.ext === 'png' ? 'image/png' : 'image/jpeg', 0.9)).arrayBuffer());
+      }
+      ctx.progress(0.95, 'Writing the Word file');
+      return [{ name: `${baseName(files[0].name)}.docx`, data: await writeDocxLayout(lay.paras.filter((p) => !p.image || p.image.data.length), lay.doc), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }];
+    }
     const blocks = blocksFromPages(pages);
     for (let i = 0; i < doc.numPages; i++) {
       ctx.progress(i / doc.numPages, `Page ${i + 1} of ${doc.numPages}`);

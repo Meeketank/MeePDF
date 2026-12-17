@@ -231,3 +231,54 @@ export async function readPptx(data: Uint8Array): Promise<PptSlide[]> {
   }
   return slides;
 }
+
+/* ------------- page-faithful Word writer (used by PDF to Word) ------------- */
+export type LRun = { sp?: number; text: string; b?: boolean; i?: boolean; size?: number; font?: 'r' | 's' | 'm' };
+export type HF = { before: string; after: string; hasPage: boolean; align: 'left' | 'center' | 'right'; size: number; font: 'r' | 's' | 'm'; b?: boolean; i?: boolean; sp?: number };
+export type LPara = {
+  runs?: LRun[]; table?: string[][]; image?: { data: Uint8Array; ext: 'jpg' | 'png'; w: number; h: number };
+  align?: 'left' | 'center' | 'right' | 'both'; left?: number; first?: number; before?: number; line?: number; pageBreak?: boolean;
+  sectEnd?: { header: boolean; footer: boolean; start?: number };
+};
+export type LDoc = { w: number; h: number; top: number; bottom: number; left: number; right: number; hdr: number; ftr: number; header?: HF; footer?: HF; last?: { header: boolean; footer: boolean; start?: number } };
+const FONT = { r: 'Times New Roman', s: 'Arial', m: 'Courier New' } as const;
+const tw = (pt: number) => Math.round(pt * 20);
+
+export async function writeDocxLayout(paras: LPara[], d: LDoc): Promise<Uint8Array> {
+  const z = new JSZip();
+  const rels: string[] = [];
+  let imgN = 0;
+  const rPr = (r: { b?: boolean; i?: boolean; size?: number; sp?: number; font?: 'r' | 's' | 'm' }) => `<w:rPr><w:rFonts w:ascii="${FONT[r.font ?? 'r']}" w:hAnsi="${FONT[r.font ?? 'r']}" w:cs="${FONT[r.font ?? 'r']}"/>${r.b ? '<w:b/>' : ''}${r.i ? '<w:i/>' : ''}${r.sp ? `<w:spacing w:val="${tw(r.sp)}"/>` : ''}${r.size ? `<w:sz w:val="${Math.max(2, Math.round(r.size * 2))}"/><w:szCs w:val="${Math.max(2, Math.round(r.size * 2))}"/>` : ''}</w:rPr>`;
+  const sect = (hdr: boolean, ftr: boolean, start?: number) => `<w:sectPr>${d.header ? `<w:headerReference w:type="default" r:id="${hdr ? 'rHdr' : 'rHdr0'}"/>` : ''}${d.footer ? `<w:footerReference w:type="default" r:id="${ftr ? 'rFtr' : 'rFtr0'}"/>` : ''}<w:pgSz w:w="${tw(d.w)}" w:h="${tw(d.h)}"/><w:pgMar w:top="${tw(d.top)}" w:right="${tw(d.right)}" w:bottom="${tw(d.bottom)}" w:left="${tw(d.left)}" w:header="${tw(d.hdr)}" w:footer="${tw(d.ftr)}" w:gutter="0"/>${start != null ? `<w:pgNumType w:start="${start}"/>` : ''}</w:sectPr>`;
+  const body = paras.map((p) => {
+    if (p.table) {
+      return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((b) => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="A0A7B4"/>`).join('')}</w:tblBorders></w:tblPr>${p.table.map((r) => `<w:tr>${r.map((c) => `<w:tc><w:p><w:r><w:t xml:space="preserve">${esc(c)}</w:t></w:r></w:p></w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>${p.sectEnd ? `<w:p><w:pPr>${p.pageBreak ? '' : ''}<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>${sect(p.sectEnd.header, p.sectEnd.footer, p.sectEnd.start)}</w:pPr></w:p>` : '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>'}`;
+    }
+    const pPr = `<w:pPr>${p.pageBreak ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="${tw(p.before ?? 0)}" w:after="0"${p.line ? ` w:line="${tw(p.line)}" w:lineRule="exact"` : ''}/>${p.left || p.first ? `<w:ind w:left="${tw(p.left ?? 0)}"${p.first && p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : p.first ? ` w:firstLine="${tw(p.first)}"` : ''}/>` : ''}${p.align && p.align !== 'left' ? `<w:jc w:val="${p.align}"/>` : ''}${p.sectEnd ? sect(p.sectEnd.header, p.sectEnd.footer, p.sectEnd.start) : ''}</w:pPr>`;
+    if (p.image) {
+      const id = ++imgN;
+      z.file(`word/media/image${id}.${p.image.ext}`, p.image.data);
+      rels.push(`<Relationship Id="rImg${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image${id}.${p.image.ext}"/>`);
+      const cx = Math.round(p.image.w * EMU), cy = Math.round(p.image.h * EMU);
+      return `<w:p>${pPr}<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Picture ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="image${id}.${p.image.ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rImg${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+    }
+    const runs = (p.runs ?? []).map((r) => `<w:r>${rPr(r)}<w:t xml:space="preserve">${esc(r.text)}</w:t></w:r>`).join('');
+    return `<w:p>${pPr}${runs}</w:p>`;
+  }).join('');
+
+  const NSW = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const hfXml = (tag: 'hdr' | 'ftr', h?: HF) => {
+    const run = (t: string) => (t ? `<w:r>${rPr(h!)}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>` : '');
+    const fld = h?.hasPage ? `<w:r>${rPr(h)}<w:fldChar w:fldCharType="begin"/></w:r><w:r>${rPr(h)}<w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r>${rPr(h)}<w:fldChar w:fldCharType="separate"/></w:r><w:r>${rPr(h)}<w:t>1</w:t></w:r><w:r>${rPr(h)}<w:fldChar w:fldCharType="end"/></w:r>` : '';
+    const inner = h ? `<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="${h.align}"/></w:pPr>${run(h.before)}${fld}${run(h.after)}</w:p>` : '<w:p/>';
+    return `${XML}<w:${tag} ${NSW}>${inner}</w:${tag}>`;
+  };
+  const types: string[] = [];
+  if (d.header) { z.file('word/header1.xml', hfXml('hdr', d.header)); z.file('word/header0.xml', hfXml('hdr')); rels.push('<Relationship Id="rHdr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rHdr0" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header0.xml"/>'); types.push('<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/header0.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>'); }
+  if (d.footer) { z.file('word/footer1.xml', hfXml('ftr', d.footer)); z.file('word/footer0.xml', hfXml('ftr')); rels.push('<Relationship Id="rFtr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rFtr0" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer0.xml"/>'); types.push('<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/footer0.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'); }
+  z.file('[Content_Types].xml', `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>${types.join('')}</Types>`);
+  z.file('_rels/.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+  z.file('word/_rels/document.xml.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
+  z.file('word/document.xml', `${XML}<w:document ${NSW} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}${sect(d.last?.header ?? !!d.header, d.last?.footer ?? !!d.footer, d.last?.start)}</w:body></w:document>`);
+  return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

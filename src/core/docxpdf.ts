@@ -23,7 +23,7 @@ const num = (v: string | undefined) => (v == null || v === '' || isNaN(Number(v)
 
 type RP = { font?: string; size?: number; b?: boolean; i?: boolean; caps?: boolean; small?: boolean; sp?: number; color?: string; u?: boolean; strike?: boolean; va?: 'sup' | 'sub'; hl?: string };
 type Tab = { pos: number; kind: string; leader?: string };
-type PP = { jc?: string; before?: number; after?: number; line?: number; rule?: string; left?: number; right?: number; first?: number; keepNext?: boolean; keepLines?: boolean; pbb?: boolean; widow?: boolean; num?: [string, number]; shade?: string; tabs?: Tab[] };
+type PP = { jc?: string; before?: number; after?: number; line?: number; rule?: string; left?: number; right?: number; first?: number; keepNext?: boolean; keepLines?: boolean; pbb?: boolean; widow?: boolean; num?: [string, number]; shade?: string; tabs?: Tab[]; bdr?: Borders };
 
 const defined = <T extends object>(o: T): T => { for (const k of Object.keys(o)) if ((o as Record<string, unknown>)[k] === undefined) delete (o as Record<string, unknown>)[k]; return o; };
 
@@ -77,6 +77,7 @@ function ppOf(p?: El): PP {
   const np = kid(p, 'numPr');
   if (np) { const id = wv(kid(np, 'numId')); if (id != null) o.num = [id, num(wv(kid(np, 'ilvl'))) ?? 0]; }
   const shd = wv(kid(p, 'shd'), 'fill'); if (shd && /^[0-9a-fA-F]{6}$/.test(shd)) o.shade = shd;
+  const bd = kid(p, 'pBdr'); if (bd) o.bdr = bordersOf(bd);
   const tabs = kids(kid(p, 'tabs'), 'tab').map((t) => ({ pos: (num(wv(t, 'pos')) ?? 0) / 20, kind: wv(t) ?? 'left', leader: wv(t, 'leader') })).filter((t) => t.kind !== 'clear');
   if (tabs.length) o.tabs = tabs;
   return o;
@@ -112,7 +113,7 @@ type Tok =
   | { k: 'tab' };
 type Item = { tok: Tok; x: number };
 type Line = { items: Item[]; h: number; base: number; extra: number; pageBreak: boolean };
-type PB = { kind: 'p'; lines: Line[]; before: number; after: number; keepNext: boolean; keepLines: boolean; pbb: boolean; widow: boolean; shade?: string; x: number; width: number };
+type PB = { kind: 'p'; lines: Line[]; before: number; after: number; keepNext: boolean; keepLines: boolean; pbb: boolean; widow: boolean; shade?: string; bdr?: Borders; x: number; width: number };
 type Cell = { x: number; w: number; blocks: Block[]; h: number; fill?: string; borders: Borders; skipTop: boolean };
 type Row = { cells: Cell[]; h: number; header: boolean };
 type TB = { kind: 't'; rows: Row[]; width: number; x: number };
@@ -395,7 +396,7 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
     await walk(p);
 
     const lines = layoutLines(units, pp, avail, left, right, first, markSize);
-    return { kind: 'p', lines, before: pp.before ?? 0, after: pp.after ?? 0, keepNext: !!pp.keepNext, keepLines: !!pp.keepLines, pbb: !!pp.pbb, widow: pp.widow !== false, shade: pp.shade, x: 0, width: avail };
+    return { kind: 'p', lines, before: pp.before ?? 0, after: pp.after ?? 0, keepNext: !!pp.keepNext, keepLines: !!pp.keepLines, pbb: !!pp.pbb, widow: pp.widow !== false, shade: pp.shade, bdr: pp.bdr, x: 0, width: avail };
   }
 
   const tokW = (t: Tok) => (t.k === 't' || t.k === 'i' || t.k === 'gap' ? t.w : 0);
@@ -736,7 +737,11 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
             const lines = b.lines.slice(from, from + k);
             if (b.shade) page.drawRectangle({ x: sec.left, y: pageH - y - lines.reduce((a, l) => a + l.h, 0), width, height: lines.reduce((a, l) => a + l.h, 0), color: color(b.shade) });
             drawLines(page, pageH, sec.left, y, lines);
-            y += lines.reduce((a, l) => a + l.h, 0);
+            const lh = lines.reduce((a, l) => a + l.h, 0);
+            const bl = (bd: { w: number; color: string } | undefined, yy: number) => { if (bd && bd.w) page.drawLine({ start: { x: sec.left, y: pageH - yy }, end: { x: sec.left + width, y: pageH - yy }, thickness: bd.w, color: color(bd.color) }); };
+            if (from === 0) bl(b.bdr?.top, y);
+            if (from + k >= total) bl(b.bdr?.bottom, y + lh + 1);
+            y += lh;
             atTop = false;
             from += k;
             const brk = lines[lines.length - 1].pageBreak;

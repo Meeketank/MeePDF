@@ -80,7 +80,7 @@ export async function zipOuts(outs: Out[], name = 'meepdf.zip'): Promise<Out> {
   return { name, data: await z.generateAsync({ type: 'uint8array' }), mime: 'application/zip' };
 }
 
-export type TextLine = { text: string; x: number; y: number; size: number; w: number; bold: boolean; items: { str: string; x: number; w: number }[] };
+export type TextLine = { text: string; x: number; y: number; size: number; w: number; bold: boolean; items: { str: string; x: number; w: number; size?: number; bold?: boolean; italic?: boolean; fam?: 'r' | 's' | 'm' }[] };
 export type PageText = { width: number; height: number; lines: TextLine[] };
 
 /** Text of one page grouped into lines, y measured from the top in PDF points. */
@@ -88,7 +88,7 @@ export async function pageText(doc: PdfJsDoc, n: number): Promise<PageText> {
   const page = await doc.getPage(n);
   const vp = page.getViewport({ scale: 1 });
   const tc = await page.getTextContent();
-  type It = { str: string; x: number; y: number; size: number; w: number; bold: boolean };
+  type It = { str: string; x: number; y: number; size: number; w: number; bold: boolean; italic: boolean; fam: 'r' | 's' | 'm' };
   const items: It[] = [];
   for (const it of tc.items as { str: string; transform: number[]; width: number; fontName?: string }[]) {
     if (!('str' in it) || !it.str.trim()) continue;
@@ -96,14 +96,16 @@ export async function pageText(doc: PdfJsDoc, n: number): Promise<PageText> {
     const size = Math.hypot(a, b) || Math.abs(d);
     const style = (tc.styles as Record<string, { fontFamily?: string }>)[it.fontName ?? ''];
     const bold = /bold|black|heavy/i.test(`${it.fontName ?? ''} ${style?.fontFamily ?? ''}`);
-    items.push({ str: it.str, x: e, y: vp.height - f, size, w: it.width, bold });
+    const fn = `${it.fontName ?? ''} ${style?.fontFamily ?? ''}`;
+    const fam = /mono|courier|consolas/i.test(fn) ? 'm' : /serif/i.test(style?.fontFamily ?? '') && !/sans/i.test(style?.fontFamily ?? '') ? 'r' : /times|georgia|garamond|palatino|crimson|book|minion|cambria/i.test(fn) ? 'r' : 's';
+    items.push({ str: it.str, x: e, y: vp.height - f, size, w: it.width, bold, italic: /italic|oblique/i.test(fn), fam });
   }
   const lines: TextLine[] = [];
   const sorted = items.sort((p, q) => Math.abs(p.y - q.y) < Math.min(p.size, q.size) * 0.5 ? p.x - q.x : p.y - q.y);
   for (const it of sorted) {
     const l = lines.find((ln) => Math.abs(ln.y - it.y) < Math.max(2, it.size * 0.4));
-    if (l) l.items.push({ str: it.str, x: it.x, w: it.w });
-    else lines.push({ text: '', x: it.x, y: it.y, size: it.size, w: 0, bold: it.bold, items: [{ str: it.str, x: it.x, w: it.w }] });
+    if (l) l.items.push({ str: it.str, x: it.x, w: it.w, size: it.size, bold: it.bold, italic: it.italic, fam: it.fam });
+    else lines.push({ text: '', x: it.x, y: it.y, size: it.size, w: 0, bold: it.bold, items: [{ str: it.str, x: it.x, w: it.w, size: it.size, bold: it.bold, italic: it.italic, fam: it.fam }] });
   }
   for (const l of lines) {
     l.items.sort((p, q) => p.x - q.x);
