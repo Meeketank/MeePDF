@@ -35,6 +35,7 @@ function editorTool(mode: Mode, apply: string, intro: string, extra?: (ed: PageE
           const pb = progressBar(); res.innerHTML = ''; res.append(pb.el); pb.set(0.4, 'Building your PDF');
           try {
             hooks.before?.();
+            if ((mode === 'crop' || mode === 'redact') && !ed!.objs.some((o) => o.t === mode)) throw new Error(mode === 'crop' ? 'Draw the area to keep on a page first, then press Crop and save.' : 'Draw a box over what to hide, or search for a word and mark it, then apply.');
             let outs = await ed!.export();
             if (hooks.after) outs = await hooks.after(outs);
             finish(res, outs, goto, f.size);
@@ -45,6 +46,7 @@ function editorTool(mode: Mode, apply: string, intro: string, extra?: (ed: PageE
         stage.innerHTML = '';
         stage.append(wrap);
         await ed.load(f);
+        ed.start();
         ed.renderObjs();
       } catch (e) {
         stage.innerHTML = '';

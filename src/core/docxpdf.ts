@@ -24,10 +24,12 @@ const num = (v: string | undefined) => (v == null || v === '' || isNaN(Number(v)
 
 type RP = { font?: string; size?: number; b?: boolean; i?: boolean; caps?: boolean; small?: boolean; sp?: number; color?: string; u?: boolean; strike?: boolean; va?: 'sup' | 'sub'; hl?: string };
 type Tab = { pos: number; kind: string; leader?: string };
-type PP = { jc?: string; before?: number; after?: number; line?: number; rule?: string; left?: number; right?: number; first?: number; keepNext?: boolean; keepLines?: boolean; pbb?: boolean; widow?: boolean; num?: [string, number]; shade?: string; tabs?: Tab[]; bdr?: Borders };
+type PP = { ctx?: boolean; jc?: string; before?: number; after?: number; line?: number; rule?: string; left?: number; right?: number; first?: number; keepNext?: boolean; keepLines?: boolean; pbb?: boolean; widow?: boolean; num?: [string, number]; shade?: string; tabs?: Tab[]; bdr?: Borders };
 
 const defined = <T extends object>(o: T): T => { for (const k of Object.keys(o)) if ((o as Record<string, unknown>)[k] === undefined) delete (o as Record<string, unknown>)[k]; return o; };
 
+const themeFont = (t?: string) => (t ? (/major/i.test(t) ? THEME.major : /minor/i.test(t) ? THEME.minor : undefined) : undefined);
+let THEME: { major?: string; minor?: string } = {};
 function rpOf(r?: El): RP {
   if (!r) return {};
   const f = kid(r, 'rFonts');
@@ -38,7 +40,7 @@ function rpOf(r?: El): RP {
   const sp = num(wv(kid(r, 'spacing')));
   const hl = wv(kid(r, 'highlight'));
   return defined<RP>({
-    font: wv(f, 'ascii') || wv(f, 'hAnsi') || wv(f, 'cs') || undefined,
+    font: wv(f, 'ascii') || wv(f, 'hAnsi') || wv(f, 'cs') || themeFont(wv(f, 'asciiTheme') || wv(f, 'hAnsiTheme')),
     size: sz == null ? undefined : sz / 2,
     b: kid(r, 'b') ? on(kid(r, 'b')) : undefined,
     i: kid(r, 'i') ? on(kid(r, 'i')) : undefined,
@@ -57,6 +59,7 @@ function ppOf(p?: El): PP {
   if (!p) return {};
   const o: PP = {};
   const jc = wv(kid(p, 'jc')); if (jc) o.jc = jc;
+  if (kid(p, 'contextualSpacing')) o.ctx = on(kid(p, 'contextualSpacing'));
   const sp = kid(p, 'spacing');
   if (sp) {
     const t = (k: string) => { const v = num(wv(sp, k)); return v == null ? undefined : v / 20; };
@@ -115,7 +118,7 @@ type Tok =
 type Abs = { x: number; y: number; w: number; h: number; rh: string; rv: string; ah?: string; fill?: string; bd?: { w: number; color: string }; blocks?: Block[]; pad: number };
 type Item = { tok: Tok; x: number };
 type Line = { items: Item[]; h: number; base: number; extra: number; pageBreak: boolean };
-type PB = { kind: 'p'; lines: Line[]; before: number; after: number; keepNext: boolean; keepLines: boolean; pbb: boolean; widow: boolean; shade?: string; bdr?: Borders; x: number; width: number };
+type PB = { sid?: string; cs?: boolean; kind: 'p'; lines: Line[]; before: number; after: number; keepNext: boolean; keepLines: boolean; pbb: boolean; widow: boolean; shade?: string; bdr?: Borders; x: number; width: number };
 type Cell = { x: number; w: number; blocks: Block[]; h: number; fill?: string; borders: Borders; skipTop: boolean };
 type Row = { cells: Cell[]; h: number; header: boolean };
 type TB = { kind: 't'; rows: Row[]; width: number; x: number };
@@ -139,6 +142,9 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
   /* ---- styles ---- */
   const styles = new Map<string, Sty>();
   let defP: PP = {}, defR: RP = {}, defPara = 'Normal';
+  const thS = await text('word/theme/theme1.xml');
+  THEME = {};
+  if (thS) { const tx = new DOMParser().parseFromString(thS, 'application/xml'); const lat = (k: string) => tx.getElementsByTagNameNS(NS_A, k)[0]?.getElementsByTagNameNS(NS_A, 'latin')[0]?.getAttribute('typeface') || undefined; THEME = { major: lat('majorFont'), minor: lat('minorFont') }; }
   const stS = await text('word/styles.xml');
   if (stS) {
     const sx = parse(stS);
@@ -336,8 +342,8 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
     let lvl: Lvl | undefined;
     if (m1.num && m1.num[0] !== '0') lvl = levelOf(m1.num[0], m1.num[1]);
     const lvInd: PP = lvl ? defined<PP>({ left: lvl.left, first: lvl.first }) : {};
-    const pp: PP = Object.assign({}, defP, sp, lvInd, direct);
-    const baseR: RP = Object.assign({}, defR, styR(sid ?? defPara), rpOf(kid(kid(p, 'pPr'), 'rPr')));
+    const pp: PP = Object.assign({}, defP, tblP, sp, lvInd, direct);
+    const baseR: RP = Object.assign({}, defR, tblR, styR(sid ?? defPara), rpOf(kid(kid(p, 'pPr'), 'rPr')));
     const markSize = baseR.size ?? 12;
     const left = pp.left ?? 0, right = pp.right ?? 0, first = pp.first ?? 0;
     const units: Tok[][] = [];
@@ -430,7 +436,7 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
     await walk(p);
 
     const lines = layoutLines(units, pp, avail, left, right, first, markSize);
-    return { kind: 'p', lines, before: pp.before ?? 0, after: pp.after ?? 0, keepNext: !!pp.keepNext, keepLines: !!pp.keepLines, pbb: !!pp.pbb, widow: pp.widow !== false, shade: pp.shade, bdr: pp.bdr, x: 0, width: avail };
+    return { sid: sid ?? defPara, cs: !!pp.ctx, kind: 'p', lines, before: pp.before ?? 0, after: pp.after ?? 0, keepNext: !!pp.keepNext, keepLines: !!pp.keepLines, pbb: !!pp.pbb, widow: pp.widow !== false, shade: pp.shade, bdr: pp.bdr, x: 0, width: avail };
   }
 
   const tokW = (t: Tok) => (t.k === 't' || t.k === 'i' || t.k === 'gap' ? t.w : 0);
@@ -538,6 +544,7 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
       else if (e.localName === 'tbl') blocks.push(await buildTable(e, ctx, width));
       else if (e.localName === 'sdt') blocks.push(...await buildBlocks(kids(kid(e, 'sdtContent'), 'p').concat(kids(kid(e, 'sdtContent'), 'tbl')), ctx, width));
     }
+    for (let i = 1; i < blocks.length; i++) { const a = blocks[i - 1], b = blocks[i]; if (a.kind === 'p' && b.kind === 'p' && a.cs && b.cs && a.sid === b.sid) { a.after = 0; b.before = 0; } }
     return blocks;
   }
 
@@ -550,9 +557,15 @@ export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uin
     return h;
   };
 
+  let tblP: PP = {}, tblR: RP = {};
   async function buildTable(t: El, ctx: Ctx, width: number): Promise<TB> {
     const pr = kid(t, 'tblPr');
     const tsty = chain(wv(kid(pr, 'tblStyle')));
+    const savedP = tblP, savedR = tblR;
+    tblP = Object.assign({}, ...tsty.map((q) => q.p)); tblR = Object.assign({}, ...tsty.map((q) => q.r));
+    try { return await buildTable0(t, ctx, width, pr, tsty); } finally { tblP = savedP; tblR = savedR; }
+  }
+  async function buildTable0(t: El, ctx: Ctx, width: number, pr: El | undefined, tsty: Sty[]): Promise<TB> {
     let tb: Borders = {};
     for (const s of tsty) tb = { ...tb, ...(s.borders ?? {}) };
     tb = { ...tb, ...bordersOf(kid(pr, 'tblBorders')) };

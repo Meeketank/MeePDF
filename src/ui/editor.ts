@@ -172,6 +172,8 @@ export class PageEditor {
     this.pages.forEach((p, i) => this.objs.push({ ...cur, id: this.nextId++, page: i, x: cur.x / src.w * p.w, w: cur.w / src.w * p.w, y: cur.y / src.h * p.h, h: cur.h / src.h * p.h }));
     this.renderObjs();
   }
+  /** Starts crop and redact on the draw tool so a first drag draws the box (also on phones). */
+  start() { if (this.mode === 'crop' || this.mode === 'redact') this.pick(this.mode); }
   private pick(id: string) {
     this.tool = id;
     if (id === 'image') { this.tool = 'select'; this.pickImage(); }
