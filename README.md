@@ -1,6 +1,6 @@
 # MeePDF
 
-Free PDF tools that run entirely in the browser. No uploads, no sign-in, no watermark. Part of the MeeApps family (MeeBI, MeeForms, MeeSite, MeeVI, MeePDF, MeeBG).
+Free PDF tools that run entirely in the browser. No uploads, no sign-in, no watermark. Part of the MeeApps family (MeeBI, MeeForms, MeeSite, MeeVE, MeePDF, MeeBG).
 
 34 tools: merge, split, remove and extract pages, organize, scan to PDF, compress, repair, OCR, JPG/Word/Excel/PowerPoint/HTML to PDF, PDF to JPG/Word/PowerPoint/Excel/Markdown/PDF/A, rotate, page numbers, watermark, crop, edit, forms, protect, unlock, sign, redact, compare, summarizer, translate, workflows.
 
