@@ -23,7 +23,7 @@ export type Account = { uid: string; email: string; name: string; picture: strin
 type Profile = { displayName?: string | null; email?: string | null; phone?: string | null; organization?: string | null; jobTitle?: string | null; banned?: boolean };
 export type State = { status: 'off' | 'restoring' | 'signedIn'; user?: Account; needsProfile: boolean; banned: boolean; profileDown: boolean };
 
-export const BANNED_MESSAGE = 'Your account has been banned from MeeGroup due to a violation.';
+export const BANNED_MESSAGE = 'Your account has been banned from MeeBuilds due to a violation.';
 /** Same ban test as MeeBI, MeeForms and MeeSite: banned = true, the name "banned", or an all-zero phone number. */
 export function isBanned(p: Profile | null | undefined) {
   if (!p) return false;
@@ -35,7 +35,7 @@ export function isBanned(p: Profile | null | undefined) {
 
 const ERRORS: Record<string, string> = {
   'auth/popup-blocked': 'Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.',
-  'auth/unauthorized-domain': 'This website address is not allowed for MeeGroup sign-in yet.',
+  'auth/unauthorized-domain': 'This website address is not allowed for MeeBuilds sign-in yet.',
   'auth/network-request-failed': "Couldn't reach Google. Check your connection and try again.",
   'auth/operation-not-allowed': 'Google sign-in is not turned on yet.',
   'auth/user-mismatch': 'Choose the same Google account you are signed in with.',
@@ -74,7 +74,7 @@ async function adopt(u: User) {
 }
 
 let unwatch: (() => void) | null = null;
-/** Follows users/{uid} live so a ban made in another Mee app takes effect here at once. */
+/** Follows users/{uid} live so a ban made in another MeeBuilds Application takes effect here at once. */
 function watch(uid: string) {
   unwatch?.();
   void store().then(({ db, F }) => { unwatch = F.onSnapshot(F.doc(db, 'users', uid), (snap) => {
@@ -134,9 +134,9 @@ export async function deleteAccount(): Promise<string | null> {
     const idToken = await r.user.getIdToken(true);
     let res: Response;
     try { res = await fetch(`${MEEFORMS}/api/meegroup/delete-account`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken, confirmEmail: u.email }), credentials: 'omit' }); }
-    catch { return "Couldn't reach MeeGroup. Check your connection and try again. Nothing was deleted."; }
+    catch { return "Couldn't reach MeeBuilds. Check your connection and try again. Nothing was deleted."; }
     const j = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) return j.error || `MeeGroup could not delete the account (error ${res.status}). Try again in a minute.`;
+    if (!res.ok) return j.error || `MeeBuilds could not delete the account (error ${res.status}). Try again in a minute.`;
     await A.signOut(auth).catch(() => undefined); localStorage.removeItem(HINT);
     set({ status: 'off', user: undefined, needsProfile: false });
     return null;

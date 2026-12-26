@@ -1,7 +1,7 @@
 {
  "privacy": {
   "title": "Privacy Policy",
-  "desc": "How MeePDF handles your data: PDF files stay on your device, what the optional MeeGroup account stores, and what analytics count.",
+  "desc": "How MeePDF handles your data: PDF files stay on your device, what the optional MeeBuilds account stores, and what analytics count.",
   "updated": "26 December 2026",
   "sections": [
    [
@@ -32,11 +32,11 @@
     ]
    ],
    [
-    "MeeGroup account (optional)",
+    "MeeBuilds account (optional)",
     [
-     "Signing in is optional: every PDF tool works fully without an account. When you click Sign in, you sign in with Google to your MeeGroup account, the same account MeeBI, MeeForms, MeeSite and the other Meeket Tank apps use. It is run with Google Firebase Authentication.",
-     "Your MeeGroup account keeps only account details: your Google name, email and picture, and the profile details you choose to add (phone, organisation and role). They are stored in Firebase so every Mee app shows the same details. Your PDF files, their names and what you do with them are never sent there.",
-     "This browser remembers who signed in until you sign out. You can change your details, sign out, or delete your whole MeeGroup account (in every Mee app) from the account window, which opens from the Sign in button. Deleting it removes the account and profile."
+     "Signing in is optional: every PDF tool works fully without an account. When you click Sign in, you sign in with Google to your MeeBuilds account, the same account MeeBI, MeeForms, MeeSite and the other MeeBuilds Applications use. It is run with Google Firebase Authentication.",
+     "Your MeeBuilds account keeps only account details: your Google name, email and picture, and the profile details you choose to add (phone, organisation and role). They are stored in Firebase so every MeeBuilds Application shows the same details. Your PDF files, their names and what you do with them are never sent there.",
+     "This browser remembers who signed in until you sign out. You can change your details, sign out, or delete your whole MeeBuilds account (in every MeeBuilds Application) from the account window, which opens from the Sign in button. Deleting it removes the account and profile."
     ]
    ],
    [
@@ -62,7 +62,7 @@
  },
  "terms": {
   "title": "Terms and Conditions",
-  "desc": "The terms for using MeePDF: free PDF tools that run in your browser, with notes on conversions, passwords, signatures and your MeeGroup account.",
+  "desc": "The terms for using MeePDF: free PDF tools that run in your browser, with notes on conversions, passwords, signatures and your MeeBuilds account.",
   "updated": "26 December 2026",
   "sections": [
    [
@@ -96,9 +96,9 @@
     ]
    ],
    [
-    "MeeGroup account",
+    "MeeBuilds account",
     [
-     "Signing in is optional. If you sign in, you are responsible for your Google account and for the details you add to your MeeGroup profile. We may suspend an account that breaks these terms; a suspended account can no longer edit its profile. You can delete your account at any time from the account window. How account data is handled is in the Privacy Policy."
+     "Signing in is optional. If you sign in, you are responsible for your Google account and for the details you add to your MeeBuilds profile. We may suspend an account that breaks these terms; a suspended account can no longer edit its profile. You can delete your account at any time from the account window. How account data is handled is in the Privacy Policy."
     ]
    ],
    [

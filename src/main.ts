@@ -43,11 +43,11 @@ const footer = h('footer.foot', h('div.wrap',
   h('div.foothead',
     h('div', h('div.footbrand', h('img', { src: '/logo.svg', alt: '', width: 22, height: 22 }), 'MeePDF'),
       h('p', 'Works inside your browser. Your files are never uploaded. Signing in is optional. No watermarks, no limits.')),
-    h('nav.footapps', { 'aria-label': 'MeeApps' }, ...MEE_APPS.map((a) => {
+    h('nav.footapps', { 'aria-label': 'MeeBuilds Applications' }, ...MEE_APPS.map((a) => {
       const inner = [h('span', a.name, a.id === 'meepdf' ? h('em', 'you are here') : a.live ? null : h('em', 'soon')), h('small', a.blurb)];
       return a.live ? h('a', { href: a.url, target: a.id === 'meepdf' ? undefined : '_blank', rel: 'noopener', title: a.name }, ...inner) : h('span.soonapp', { title: `${a.name}, coming soon` }, ...inner);
     }))),
-  h('p.footfine', h('a', { href: '/privacy' }, 'Privacy Policy'), ' \u00b7 ', h('a', { href: '/terms' }, 'Terms and Conditions'), ' \u00b7 Developed by ', h('a', { href: MAKER.url, target: '_blank', rel: 'noopener' }, MAKER.name), ` \u00b7 \u00a9 ${new Date().getFullYear()} \u00b7 MeePDF is part of the MeeApps family`)));
+  h('p.footfine', h('a', { href: '/privacy' }, 'Privacy Policy'), ' \u00b7 ', h('a', { href: '/terms' }, 'Terms and Conditions'), ' \u00b7 Developed by ', h('a', { href: MAKER.url, target: '_blank', rel: 'noopener' }, MAKER.name), ` \u00b7 \u00a9 ${new Date().getFullYear()} \u00b7 MeePDF is a MeeBuilds Application`)));
 app.replaceChildren(header, root, footer);
 
 export function goto(id: string, files?: File[]) {
