@@ -9,7 +9,7 @@ if (m) {
       const [{ initializeApp, getApps }, A] = await Promise.all([import('firebase/app'), import('firebase/auth')]);
       const app = getApps()[0] ?? initializeApp({ apiKey: 'AIzaSyAYeRywXAaFFZSoK5vzqCne5L1n3x6U-E0', authDomain: 'meeket-in.firebaseapp.com', projectId: 'meeket-in', appId: '1:308875272962:web:a8e14692a6c7135984d81b' });
       const auth = A.getAuth(app);
-      const u = (await A.signInWithCustomToken(auth, token)).user;
+      await A.signInWithCustomToken(auth, token);
       localStorage.setItem('meepdf.meeketAccount', '1');
       location.replace(location.pathname + location.search);
     } catch { /* the person can still sign in by hand */ }
