@@ -20,19 +20,24 @@ let cleanup: unknown;
 const SITE = 'https://meepdf.meeket.in';
 
 const theme = localStorage.getItem('meepdf.theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-document.documentElement.dataset.theme = theme;
-const toggleTheme = () => {
-  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  localStorage.setItem('meepdf.theme', next);
-};
+const MOON = '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>';
+const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+const themeBtn = h('button.ib.themebtn', { onclick: () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark') });
+// The icon shows the theme you would switch to: a sun in dark mode, a moon in light mode.
+function setTheme(t: string, save = true) {
+  document.documentElement.dataset.theme = t;
+  if (save) localStorage.setItem('meepdf.theme', t);
+  themeBtn.setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  themeBtn.replaceChildren(svgIcon(t === 'dark' ? SUN : MOON, 20));
+}
+setTheme(theme, false);
 
 const logo = () => h('a.logo', { href: '/', 'aria-label': 'MeePDF home' }, h('img', { src: '/logo.svg', alt: '', width: 32, height: 32 }), h('span', 'MeePDF'));
 const header = h('header.top', h('div.wrap.bar', logo(), h('span.sp'),
   h('a.navlink', { href: '/tools' }, 'All tools'),
   h('a.navlink', { href: '/pdf-workflows' }, 'Workflows'),
   accountButton(),
-  h('button.ib.themebtn', { 'aria-label': 'Switch light and dark theme', onclick: toggleTheme }, svgIcon('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', 20))));
+  themeBtn));
 const footer = h('footer.foot', h('div.wrap',
   h('div.foothead',
     h('div', h('div.footbrand', h('img', { src: '/logo.svg', alt: '', width: 22, height: 22 }), 'MeePDF'),
