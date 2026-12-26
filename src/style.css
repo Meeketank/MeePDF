@@ -397,3 +397,31 @@ main > * { animation: rise .4s ease both; }
 .dlg { align-items: center; overflow: hidden; }
 :root[data-theme='dark'] .amsg.err, :root[data-theme='dark'] .adanger summary { color: #f87171; }
 .acctbtn { white-space: nowrap; } @media (max-width: 380px) { .acctbtn { padding: 5px 10px 5px 4px; gap: 4px; font-size: 14px; } .bar { gap: 6px; } }
+
+/* Account window: header, grouped fields, footer, danger zone, motion */
+.dlgbox.acct { padding: 0; }
+.ahead { display: flex; align-items: center; gap: 14px; padding: 18px 18px 14px; background: linear-gradient(180deg, var(--acc-soft), transparent); border-bottom: 1px solid var(--border); }
+.ahead .avatar { box-shadow: 0 0 0 3px var(--surface), 0 0 0 4px var(--border); }
+.aident { display: grid; min-width: 0; flex: 1; line-height: 1.3; }
+.aident small { color: var(--acc); font-weight: 700; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.aident strong { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aident span { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xbtn { align-self: flex-start; }
+.abody { padding: 14px 18px 16px; }
+.agroup { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 8px; background: var(--bg); }
+.aprohead { display: grid; gap: 2px; margin-bottom: 4px; }
+.aprohead span { color: var(--muted); font-size: 13px; }
+.dlgbox.acct .agroup .afield input { background: var(--surface); }
+.dlgbox.acct .dlgfoot { margin-top: 12px; }
+.btn.ok { background: #15803d; }
+.adanger { margin-top: 14px; border: 1px solid color-mix(in srgb, #b91c1c 30%, var(--border)); border-radius: 12px; padding: 10px 14px; background: color-mix(in srgb, #b91c1c 5%, transparent); }
+.adanger[open] { padding-bottom: 12px; }
+.dlg { animation: dlgfade .16s ease-out; }
+.dlg .dlgbox { animation: dlgpop .2s cubic-bezier(.2, .8, .2, 1); }
+.dlg.out { opacity: 0; transition: opacity .16s ease-in; }
+.dlg.out .dlgbox { transform: translateY(8px) scale(.98); transition: transform .16s ease-in; }
+.btn { transition: background-color .15s, transform .08s; } .btn:active:not(:disabled) { transform: scale(.98); }
+@keyframes dlgfade { from { opacity: 0; } }
+@keyframes dlgpop { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .dlg, .dlg .dlgbox, .btn { animation: none !important; transition: none !important; } }
+@media (max-width: 560px) { .ahead { padding: 14px; } .abody { padding: 12px 14px 14px; } }

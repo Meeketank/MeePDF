@@ -6,13 +6,21 @@ const avatar = (a: Account, size = 30) => a.picture
   ? h('img.avatar', { src: a.picture, alt: '', width: size, height: size, referrerPolicy: 'no-referrer' })
   : h('span.avatar.ph', { style: { width: size + 'px', height: size + 'px' } }, initial(a));
 
-function dialog(title: string, body: HTMLElement, onClose?: () => void) {
-  const close = () => { dlg.remove(); document.removeEventListener('keydown', esc); onClose?.(); };
+function dialog(title: string, body: HTMLElement, head?: (close: () => void) => HTMLElement) {
+  let closing = false;
+  const close = () => {
+    if (closing) return; closing = true;
+    document.removeEventListener('keydown', esc);
+    dlg.classList.add('out');
+    setTimeout(() => dlg.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160);
+  };
   const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  const x = () => h('button.ib.xbtn', { 'aria-label': 'Close', onclick: close }, svgIcon('<path d="M6 6l12 12M18 6L6 18"/>', 18));
   const dlg = h('div.dlg', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, onclick: (e: Event) => { if (e.target === dlg) close(); } },
-    h('div.dlgbox.acct', h('div.acthead', h('h3', title), h('button.ib', { 'aria-label': 'Close', onclick: close }, svgIcon('<path d="M6 6l12 12M18 6L6 18"/>', 18))), body));
+    h('div.dlgbox.acct', head ? head(close) : h('div.acthead', h('h3', title), x()), body));
   document.addEventListener('keydown', esc);
   document.body.append(dlg);
+  dlg.querySelector<HTMLElement>('input:not([disabled]), button.gbtn')?.focus({ preventScroll: true });
   return close;
 }
 
@@ -35,19 +43,20 @@ export function openAccount() {
     save.disabled = true; msg.textContent = 'Saving...'; msg.className = 'amsg';
     const err = await saveProfile({ name: name.value.trim(), phone: p, organization: org.value.trim(), jobTitle: job.value.trim() });
     save.disabled = false;
-    if (err) { msg.textContent = err; msg.className = 'amsg err'; } else { toast('Your MeeGroup profile is saved.'); close(); }
+    if (err) { msg.textContent = err; msg.className = 'amsg err'; } else { msg.textContent = ''; save.classList.add('ok'); save.textContent = 'Saved'; toast('Your MeeGroup profile is saved.'); setTimeout(close, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650); }
   } }, 'Save');
-  const close = dialog(s.needsProfile ? 'Welcome to MeeGroup' : 'Your MeeGroup account', h('div',
-    h('div.aid', avatar(u, 48), h('div', h('strong', u.name || u.email), h('div.muted', u.email))),
-    h('p.muted', s.needsProfile ? 'You can add a few details now or later. They are shared with the other Mee apps, so you only enter them once.' : 'These details are shared with MeeBI, MeeForms, MeeSite and the other Mee apps.'),
-    s.profileDown ? h('p.amsg err', "Your saved details can't be reached right now. You are signed in, but changes may not save.") : null,
-    h('div.afields', field('Name', name), field('Email', email), field('Phone (optional)', phone), field('Organisation (optional)', org), field('Role (optional)', job)),
+  const head = (x: () => void) => h('div.ahead', avatar(u, 56), h('div.aident', h('small', s.needsProfile ? 'Welcome to MeeGroup' : 'MeeGroup account'), h('strong', u.name || u.email), h('span', u.email)),
+    h('button.ib.xbtn', { 'aria-label': 'Close', onclick: x }, svgIcon('<path d="M6 6l12 12M18 6L6 18"/>', 18)));
+  const close = dialog(s.needsProfile ? 'Welcome to MeeGroup' : 'Your MeeGroup account', h('div.abody',
+    h('section.agroup', h('div.aprohead', h('strong', 'Profile'), h('span', s.needsProfile ? 'Add a few details now or later. They are shared with the other Mee apps, so you only enter them once.' : 'Shared with MeeBI, MeeForms, MeeSite and the other Mee apps.')),
+      s.profileDown ? h('p.amsg.err', "Your saved details can't be reached right now. You are signed in, but changes may not save.") : null,
+      h('div.afields', field('Name', name), field('Email', email), field('Phone (optional)', phone), field('Organisation (optional)', org), field('Role (optional)', job))),
     msg,
     h('div.dlgfoot', h('button.btn.ghost', { onclick: async () => { await signOut(); close(); toast('Signed out.'); } }, 'Sign out'), save),
     h('details.adanger', h('summary', 'Delete my MeeGroup account'),
       h('p.muted', 'This deletes your account and profile in every Mee app, not only MeePDF. Your PDF files are not stored anywhere, so there is nothing else to remove. This cannot be undone.'),
       (() => { const b = h('button.btn.danger', { onclick: async () => { if (!confirm(`Delete the MeeGroup account ${u.email} everywhere? This cannot be undone.`)) return; b.disabled = true; const err = await deleteAccount(); b.disabled = false; if (err) toast(err, 'err'); else { close(); toast('Your MeeGroup account was deleted.'); } } }, 'Delete account'); return b; })()),
-    h('p.muted.small', 'See the ', h('a', { href: '/privacy' }, 'Privacy Policy'), ' and ', h('a', { href: '/terms' }, 'Terms'), '.')));
+    h('p.muted.small', 'See the ', h('a', { href: '/privacy' }, 'Privacy Policy'), ' and ', h('a', { href: '/terms' }, 'Terms'), '.')), head);
 }
 
 /** One tap: go straight to the Google popup; the explainer dialog only opens if something goes wrong. */
