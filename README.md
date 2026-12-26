@@ -1,6 +1,6 @@
 # MeePDF
 
-Free PDF tools that run entirely in the browser. No uploads, no sign-in, no watermark. Part of the MeeApps family (MeeBI, MeeForms, MeeSite, MeeVE, MeePDF, MeeBG).
+Free PDF tools that run entirely in the browser. No uploads, no watermark. Signing in with a MeeGroup account is optional. Part of the MeeApps family (MeeBI, MeeForms, MeeSite, MeeCut, MeePDF, MeeBG, MeeDwell).
 
 34 tools: merge, split, remove and extract pages, organize, scan to PDF, compress, repair, OCR, JPG/Word/Excel/PowerPoint/HTML to PDF, PDF to JPG/Word/PowerPoint/Excel/Markdown/PDF/A, rotate, page numbers, watermark, crop, edit, forms, protect, unlock, sign, redact, compare, summarizer, translate, workflows.
 
@@ -16,7 +16,11 @@ node tests/e2e.mjs && node tests/interactive.mjs   # headless Chromium runs (nee
 
 ## Deploy (Vercel)
 
-Import the repo. Framework preset "Other", build `npm run build`, output `dist` (already in vercel.json). Routing is hash based, so no rewrites are needed. The app works offline after first load, English OCR data is bundled.
+Import the repo. Framework preset "Other", build `npm run build`, output `dist` (already in vercel.json). Routing uses path URLs (cleanUrls and the static pages written by scripts/seo.mjs). English OCR data is bundled.
+
+## Sign-in
+
+Optional MeeGroup sign-in (Google, Firebase project `meeket-in`, src/account/). It reads and writes only `users/{uid}` (name, email, phone, organization, jobTitle). The domain meepdf.meeket.in must be in Firebase Authentication > Authorized domains, and in MeeForms' CORS list for account deletion. Privacy Policy and Terms text lives in src/legal.json.
 
 ## Notes
 

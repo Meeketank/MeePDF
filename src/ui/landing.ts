@@ -20,7 +20,7 @@ const hero = () => h('section.lhero', h('div.wrap.lgrid',
     h('h1', 'PDF tools that stay on your device'),
     h('p', 'Merge, split, compress, convert, edit, sign and scan. MeePDF does the work inside your browser, so your documents are never uploaded anywhere.'),
     h('div.cta', h('button.btn.big.inline', { onclick: () => document.getElementById('all-tools')?.scrollIntoView({ behavior: 'smooth' }) }, 'Browse all tools'), h('a.btn.ghost.big.inline', { href: '/merge-pdf' }, 'Merge PDF')),
-    h('ul.trust', ...['No uploads', 'No watermark', 'No file limits', 'Works offline'].map((t) => h('li', svgIcon('<path d="M5 12l4 4 10-10"/>', 16), t)))),
+    h('ul.trust', ...['No uploads', 'No watermark', 'No file limits', 'No sign-up'].map((t) => h('li', svgIcon('<path d="M5 12l4 4 10-10"/>', 16), t)))),
   h('div.lart', art())));
 
 function art() {
@@ -36,13 +36,13 @@ function art() {
 
 export function landing(): HTMLElement {
   const feats: [string, string, string][] = [
-    ['<rect x="7" y="11" width="10" height="7" rx="1.5"/><path d="M9 11V9a3 3 0 0 1 6 0v2"/>', 'Private by design', 'Files are processed by your own browser. Nothing is sent to a server, so confidential contracts and IDs stay with you.'],
+    ['<rect x="7" y="11" width="10" height="7" rx="1.5"/><path d="M9 11V9a3 3 0 0 1 6 0v2"/>', 'Private by design', 'Files are processed by your own browser. Your files are never sent to a server, so confidential contracts and IDs stay with you.'],
     ['<path d="M12 4v10M8 10l4 4 4-4M5 19h14"/>', 'No limits, no watermark', 'No sign-up, no daily quota, no logo stamped on your output. Use it as often as you like.'],
     ['<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>', 'Fast on any device', 'Nothing to upload or wait for. It works on phones, tablets and computers, and keeps working offline once loaded.'],
     ['<path d="M5 8h14M5 12h14M5 16h9"/>', 'A complete toolbox', `${TOOLS.length} tools in one place, from merge and compress to OCR, redaction, forms and Office conversion.`],
   ];
   const faq: [string, string][] = [
-    ['Is MeePDF really free?', 'Yes. There are no accounts, no paid tiers, no watermarks and no daily limits.'],
+    ['Is MeePDF really free?', 'Yes. No account is needed, and there are no paid tiers, no watermarks and no daily limits.'],
     ['Are my files uploaded?', 'No. Every tool runs inside your browser on your device. You can turn off the internet after the page loads and most tools keep working.'],
     ['How big can a file be?', 'The limit is your device memory. A few hundred pages is fine on a phone or laptop. Very large scans can be slow.'],
     ['What is different from cloud PDF sites?', 'Cloud sites use servers for heavy jobs, for example exact Word layout and AI. MeePDF trades some of that for privacy. Each tool page states plainly where results are simpler, for example PDF to Word keeps text, headings, lists and tables but not exact layout.'],

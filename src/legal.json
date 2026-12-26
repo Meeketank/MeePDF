@@ -1,0 +1,130 @@
+{
+ "privacy": {
+  "title": "Privacy Policy",
+  "desc": "How MeePDF handles your data: PDF files stay on your device, what the optional MeeGroup account stores, and what analytics count.",
+  "updated": "26 December 2026",
+  "sections": [
+   [
+    "Who we are",
+    [
+     "MeePDF is made by Meeket Tank (\"we\", \"us\"). It runs at meepdf.meeket.in. For any privacy question, contact us through https://linkedin.com/in/meeketank."
+    ]
+   ],
+   [
+    "Your files stay on your device",
+    [
+     "Every MeePDF tool runs in your browser. The PDFs, images, Word, Excel, PowerPoint and HTML files you add are read and changed in your device's memory, and the result is handed back to you as a download. We do not run a server that receives, stores or can see your files.",
+     "When you close or reload the page, the files and results are gone. MeePDF does not keep a copy."
+    ]
+   ],
+   [
+    "What MeePDF saves in your browser",
+    [
+     "Your light or dark theme choice, up to five signatures and five initials you drew, typed or uploaded in the Sign tool (as pictures), and the Workflows you save (their names and steps, never files). They stay in this browser's own storage and are never sent to us. Clearing your browser's site data removes them."
+    ]
+   ],
+   [
+    "Other network requests",
+    [
+     "The page, its fonts and its tool code load from meepdf.meeket.in (hosted on Vercel, which keeps ordinary server logs such as IP address and time). English OCR data is bundled with the site.",
+     "If you pick another OCR language, its language data file is downloaded from the public jsDelivr network. Only the download request is made, with no file content.",
+     "Translate and some other tools use features built into your browser (for example Chrome's on-device translator). Your browser may download its own language packs. Your text is not sent to us."
+    ]
+   ],
+   [
+    "MeeGroup account (optional)",
+    [
+     "Signing in is optional: every PDF tool works fully without an account. When you click Sign in, you sign in with Google to your MeeGroup account, the same account MeeBI, MeeForms, MeeSite and the other Meeket Tank apps use. It is run with Google Firebase Authentication.",
+     "Your MeeGroup account keeps only account details: your Google name, email and picture, and the profile details you choose to add (phone, organisation and role). They are stored in Firebase so every Mee app shows the same details. Your PDF files, their names and what you do with them are never sent there.",
+     "This browser remembers who signed in until you sign out. You can change your details, sign out, or delete your whole MeeGroup account (in every Mee app) from the account window, which opens from the Sign in button. Deleting it removes the account and profile."
+    ]
+   ],
+   [
+    "Analytics",
+    [
+     "MeePDF uses Firebase (Google) Analytics to count visits and see how the site is used. It records the page address you open (for example which tool page), the time, an approximate location from your network address, and your browser and device type. Google Analytics uses identifiers kept in your browser's storage or cookies to tell visits apart. It never sees your files, file names or anything you type into a tool.",
+     "You can block it with your browser's privacy settings or an ad or tracker blocker. MeePDF works the same without it. Google handles this data under its own privacy policy."
+    ]
+   ],
+   [
+    "Children",
+    [
+     "MeePDF is a general-purpose tool and is not directed at children under 13."
+    ]
+   ],
+   [
+    "Changes and contact",
+    [
+     "We may update this policy. The date below shows the latest version. Questions: https://linkedin.com/in/meeketank. Last updated: 26 December 2026."
+    ]
+   ]
+  ]
+ },
+ "terms": {
+  "title": "Terms and Conditions",
+  "desc": "The terms for using MeePDF: free PDF tools that run in your browser, with notes on conversions, passwords, signatures and your MeeGroup account.",
+  "updated": "26 December 2026",
+  "sections": [
+   [
+    "Using MeePDF",
+    [
+     "MeePDF is provided free of charge by Meeket Tank. You may use it for personal and business work. Do not use it to break the law, to harm others, to attack or overload the service, or to try to get around its security."
+    ]
+   ],
+   [
+    "Your files",
+    [
+     "You keep all rights to the files you open in MeePDF. We do not claim ownership of them and we do not receive them: they are processed on your device. You are responsible for having the right to use the files you load, and for keeping your own copies of originals and results."
+    ]
+   ],
+   [
+    "Results can differ",
+    [
+     "Converting between formats (for example PDF to Word, or Word to PDF) is done by MeePDF's own code and can differ from the original in fonts, spacing, columns, pictures and other details. OCR, the summarizer and translation can contain mistakes. Check results before you rely on them for legal, financial, medical, employment or other important decisions. The limits of each tool are shown on its page."
+    ]
+   ],
+   [
+    "Passwords, redaction and PDF/A",
+    [
+     "If you protect a PDF with a password, we cannot recover that password. If you lose it, the file cannot be opened. Redaction rebuilds the pages you redact as pictures so the covered text is removed, but you should open the result and confirm that nothing sensitive remains before you share it. The PDF/A tool sets the PDF/A identification and metadata on a best-effort basis; it does not guarantee that a strict validator will accept the file."
+    ]
+   ],
+   [
+    "Signatures",
+    [
+     "The Sign tool places a picture of your signature on a page. It is not a certificate-based digital signature. Whether a signed document is legally valid depends on the law and on the people involved, so check the rules that apply to you."
+    ]
+   ],
+   [
+    "MeeGroup account",
+    [
+     "Signing in is optional. If you sign in, you are responsible for your Google account and for the details you add to your MeeGroup profile. We may suspend an account that breaks these terms; a suspended account can no longer edit its profile. You can delete your account at any time from the account window. How account data is handled is in the Privacy Policy."
+    ]
+   ],
+   [
+    "Open source and third parties",
+    [
+     "MeePDF uses open-source libraries and fonts under their own licences, and connects with third-party services such as Google (sign-in and analytics), Vercel (hosting) and jsDelivr (optional OCR language data). We are not responsible for third-party services, which have their own terms."
+    ]
+   ],
+   [
+    "No warranty",
+    [
+     "MeePDF is provided \"as is\" and \"as available\", without warranties of any kind, including fitness for a particular purpose, accuracy and uninterrupted availability."
+    ]
+   ],
+   [
+    "Limitation of liability",
+    [
+     "To the extent the law allows, Meeket Tank is not liable for any indirect or consequential loss, or for loss of data, files, profits or business, arising from your use of MeePDF. Nothing in these terms limits liability that cannot be limited by law."
+    ]
+   ],
+   [
+    "Changes and contact",
+    [
+     "We may update MeePDF and these terms. The date below shows the latest version; continuing to use MeePDF means you accept the updated terms. Questions: https://linkedin.com/in/meeketank. Last updated: 26 December 2026."
+    ]
+   ]
+  ]
+ }
+}

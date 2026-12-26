@@ -55,5 +55,12 @@ for (const s of seo) {
       { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'MeePDF', item: `${SITE}/` }, { '@type': 'ListItem', position: 2, name: nm(s.id), item: url }] }] }]);
   urls.push({ loc: `/${s.slug}`, p: '0.9' });
 }
+const legal = JSON.parse(fs.readFileSync('src/legal.json', 'utf8'));
+for (const [key, d] of Object.entries(legal)) {
+  const url = `${SITE}/${key}`;
+  const body = `<nav><a href="/">MeePDF</a></nav><h1>${esc(d.title)}</h1><p>Last updated ${esc(d.updated)}</p>${d.sections.map(([hd, ps]) => `<h2>${esc(hd)}</h2>${ps.map((t) => `<p>${esc(t)}</p>`).join('')}`).join('')}`;
+  page(path.join(dist, key, 'index.html'), `${d.title} | MeePDF by Meeket Tank`, d.desc, url, body, [{ '@context': 'https://schema.org', '@type': 'WebPage', name: d.title, url, dateModified: '2026-12-26', isPartOf: { '@type': 'WebSite', name: 'MeePDF', url: `${SITE}/` } }]);
+  urls.push({ loc: `/${key}`, p: '0.3' });
+}
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${SITE}${u.loc}</loc><priority>${u.p}</priority></url>`).join('\n')}\n</urlset>\n`);
 console.log('seo pages:', urls.length);

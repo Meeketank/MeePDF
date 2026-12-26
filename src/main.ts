@@ -9,6 +9,9 @@ import * as core from './core/pdf';
 import { mountToolPage } from './ui/toolpage';
 import { landing } from './ui/landing';
 import { toolBrowser } from './ui/browser';
+import { accountButton } from './account/ui';
+import { startAnalytics } from './account/account';
+import LEGAL from './legal.json';
 import { idOf, pathOf, seoSection, SEO } from './seo';
 
 const app = document.getElementById('app')!;
@@ -28,13 +31,17 @@ const logo = () => h('a.logo', { href: '/', 'aria-label': 'MeePDF home' }, h('im
 const header = h('header.top', h('div.wrap.bar', logo(), h('span.sp'),
   h('a.navlink', { href: '/tools' }, 'All tools'),
   h('a.navlink', { href: '/pdf-workflows' }, 'Workflows'),
+  accountButton(),
   h('button.ib.themebtn', { 'aria-label': 'Switch light and dark theme', onclick: toggleTheme }, svgIcon('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', 20))));
 const footer = h('footer.foot', h('div.wrap',
   h('div.foothead',
     h('div', h('div.footbrand', h('img', { src: '/logo.svg', alt: '', width: 22, height: 22 }), 'MeePDF'),
-      h('p', 'Works inside your browser. Your files are never uploaded. No accounts, no watermarks, no limits.')),
-    h('nav.footapps', { 'aria-label': 'MeeApps' }, ...MEE_APPS.map((a) => h('a', { href: a.url, target: '_blank', rel: 'noopener', title: a.live ? a.name : `${a.name}, address to be confirmed` }, h('span', a.name, a.id === 'meepdf' ? h('em', 'you are here') : a.live ? null : h('em', 'soon')), h('small', a.blurb))))),
-  h('p.footfine', `Developed by `, h('a', { href: MAKER.url, target: '_blank', rel: 'noopener' }, MAKER.name), ` \u00b7 \u00a9 ${new Date().getFullYear()} \u00b7 MeePDF is part of the MeeApps family`)));
+      h('p', 'Works inside your browser. Your files are never uploaded. Signing in is optional. No watermarks, no limits.')),
+    h('nav.footapps', { 'aria-label': 'MeeApps' }, ...MEE_APPS.map((a) => {
+      const inner = [h('span', a.name, a.id === 'meepdf' ? h('em', 'you are here') : a.live ? null : h('em', 'soon')), h('small', a.blurb)];
+      return a.live ? h('a', { href: a.url, target: a.id === 'meepdf' ? undefined : '_blank', rel: 'noopener', title: a.name }, ...inner) : h('span.soonapp', { title: `${a.name}, coming soon` }, ...inner);
+    }))),
+  h('p.footfine', h('a', { href: '/privacy' }, 'Privacy Policy'), ' \u00b7 ', h('a', { href: '/terms' }, 'Terms and Conditions'), ' \u00b7 Developed by ', h('a', { href: MAKER.url, target: '_blank', rel: 'noopener' }, MAKER.name), ` \u00b7 \u00a9 ${new Date().getFullYear()} \u00b7 MeePDF is part of the MeeApps family`)));
 app.replaceChildren(header, root, footer);
 
 export function goto(id: string, files?: File[]) {
@@ -69,6 +76,16 @@ function home() {
   seoHead('MeePDF: Free PDF Tools Online, Private and No Upload', 'Merge, split, compress, convert, edit, sign and OCR PDF files for free. Everything runs in your browser, so your files never leave your device.', '/');
 }
 
+function legalPage(key: 'privacy' | 'terms') {
+  const d = LEGAL[key];
+  root.innerHTML = '';
+  root.append(h('section.wrap.legal', h('a.back', { href: '/' }, svgIcon('<path d="M14 7l-5 5 5 5"/>', 18), 'MeePDF'), h('h1', d.title), h('p.muted', `Last updated ${d.updated}`),
+    ...d.sections.flatMap(([hd, ps]) => [h('h2', hd as string), ...(ps as string[]).map((t) => h('p', t))]),
+    h('p.muted', 'See also: ', h('a', { href: key === 'privacy' ? '/terms' : '/privacy' }, key === 'privacy' ? 'Terms and Conditions' : 'Privacy Policy'))));
+  seoHead(`${d.title} | MeePDF by Meeket Tank`, d.desc, `/${key}`);
+  window.scrollTo(0, 0);
+}
+
 function toolPage(t: Tool) {
   root.innerHTML = '';
   const body = h('div.tbody');
@@ -97,7 +114,7 @@ function route() {
   const slug = location.pathname.replace(/^\/|\/$/g, '');
   const id = idOf(slug);
   const t = id ? byId(id) : undefined;
-  if (t) toolPage(t); else if (slug === 'tools') toolsHome(new URLSearchParams(location.search).get('cat') ?? undefined); else home();
+  if (t) toolPage(t); else if (slug === 'privacy' || slug === 'terms') legalPage(slug); else if (slug === 'tools') toolsHome(new URLSearchParams(location.search).get('cat') ?? undefined); else home();
 }
 window.addEventListener('popstate', route);
 window.addEventListener('hashchange', route);
@@ -109,4 +126,5 @@ document.addEventListener('click', (e) => {
 });
 window.addEventListener('unhandledrejection', (e) => { toast(String((e.reason as Error)?.message ?? e.reason).slice(0, 160), 'err'); });
 route();
+startAnalytics();
 (window as unknown as { __meepdf: unknown }).__meepdf = { TOOLS, goto, core };
