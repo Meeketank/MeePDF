@@ -32,6 +32,8 @@ function setTheme(t: string, save = true) {
   themeBtn.replaceChildren(svgIcon(t === 'dark' ? SUN : MOON, 20));
 }
 setTheme(theme, false);
+// Until someone picks a theme with the button, follow the device's light or dark setting live.
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { if (!localStorage.getItem('meepdf.theme')) setTheme(e.matches ? 'dark' : 'light', false); });
 
 const logo = () => h('a.logo', { href: '/', 'aria-label': 'MeePDF home' }, h('img', { src: '/logo.svg', alt: '', width: 32, height: 32 }), h('span', 'MeePDF'));
 const header = h('header.top', h('div.wrap.bar', logo(), h('span.sp'),
