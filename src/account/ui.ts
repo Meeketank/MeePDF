@@ -1,5 +1,5 @@
 import { h, svgIcon, toast } from '../ui/dom';
-import { BANNED_MESSAGE, deleteAccount, getState, restore, saveProfile, signIn, signOut, subscribe, type Account } from './account';
+import { BANNED_MESSAGE, deleteAccount, getState, restore, saveProfile, preload, signIn, signOut, subscribe, type Account } from './account';
 
 const initial = (a: Account) => (a.name || a.email || '?').trim().charAt(0).toUpperCase();
 const avatar = (a: Account, size = 30) => a.picture
@@ -50,6 +50,15 @@ export function openAccount() {
     h('p.muted.small', 'See the ', h('a', { href: '/privacy' }, 'Privacy Policy'), ' and ', h('a', { href: '/terms' }, 'Terms'), '.')));
 }
 
+/** One tap: go straight to the Google popup; the explainer dialog only opens if something goes wrong. */
+async function quickSignIn() {
+  const e = await signIn();
+  const st = getState();
+  if (st.banned) toast(BANNED_MESSAGE, 'err');
+  else if (e) { toast(e, 'err'); openSignIn(); }
+  else if (st.needsProfile) openAccount();
+}
+
 export function openSignIn() {
   const err = h('p.amsg.err', { role: 'alert' });
   const btn = h('button.btn.big.gbtn', { onclick: async () => {
@@ -71,7 +80,7 @@ export function accountButton() {
     host.replaceChildren(s.user
       ? h('button.acctbtn', { 'aria-label': `Your MeeGroup account, ${s.user.name || s.user.email}`, title: s.user.email, onclick: openAccount }, avatar(s.user), h('span.acctname', (s.user.name || s.user.email).split(' ')[0]))
       : s.status === 'restoring' ? h('span.acctbtn.wait', 'Sign in')
-      : h('button.acctbtn', { onclick: s.banned ? openAccount : openSignIn }, svgIcon('<circle cx="12" cy="9" r="3.2"/><path d="M5.5 19a6.5 6.5 0 0 1 13 0"/>', 18), h('span.acctname', 'Sign in')));
+      : h('button.acctbtn', { onpointerenter: preload, onfocus: preload, ontouchstart: preload, onclick: s.banned ? openAccount : quickSignIn }, svgIcon('<circle cx="12" cy="9" r="3.2"/><path d="M5.5 19a6.5 6.5 0 0 1 13 0"/>', 18), h('span.acctlabel', 'Sign in')));
   });
   restore();
   if (getState().banned) toast(BANNED_MESSAGE, 'err');

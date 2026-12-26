@@ -97,6 +97,8 @@ export function restore() {
   })).catch(() => set({ status: 'off' }));
 }
 
+/** Loads Firebase ahead of the click so the Google popup opens inside the tap (Safari blocks late popups). */
+export const preload = () => { void load().catch(() => undefined); };
 export async function signIn(): Promise<string | null> {
   try {
     const { auth, A } = await load();

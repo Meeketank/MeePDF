@@ -396,3 +396,4 @@ main > * { animation: rise .4s ease both; }
 :root[data-theme='light'] { color-scheme: light; }
 .dlg { align-items: center; overflow: hidden; }
 :root[data-theme='dark'] .amsg.err, :root[data-theme='dark'] .adanger summary { color: #f87171; }
+.acctbtn { white-space: nowrap; } @media (max-width: 380px) { .acctbtn { padding: 5px 10px 5px 4px; gap: 4px; font-size: 14px; } .bar { gap: 6px; } }
