@@ -1,3 +1,4 @@
+import './handoff';
 import '@fontsource-variable/inter';
 import './style.css';
 import { MAKER, MEE_APPS } from './apps';
