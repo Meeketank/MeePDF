@@ -41,7 +41,7 @@ export function openAccount() {
     h('div.aid', avatar(u, 48), h('div', h('strong', u.name || u.email), h('div.muted', u.email))),
     h('p.muted', s.needsProfile ? 'You can add a few details now or later. They are shared with the other Mee apps, so you only enter them once.' : 'These details are shared with MeeBI, MeeForms, MeeSite and the other Mee apps.'),
     s.profileDown ? h('p.amsg err', "Your saved details can't be reached right now. You are signed in, but changes may not save.") : null,
-    field('Name', name), field('Email', email), field('Phone (optional)', phone), field('Organisation (optional)', org), field('Role (optional)', job),
+    h('div.afields', field('Name', name), field('Email', email), field('Phone (optional)', phone), field('Organisation (optional)', org), field('Role (optional)', job)),
     msg,
     h('div.dlgfoot', h('button.btn.ghost', { onclick: async () => { await signOut(); close(); toast('Signed out.'); } }, 'Sign out'), save),
     h('details.adanger', h('summary', 'Delete my MeeGroup account'),
