@@ -43,19 +43,19 @@ export function openAccount() {
     save.disabled = true; msg.textContent = 'Saving...'; msg.className = 'amsg';
     const err = await saveProfile({ name: name.value.trim(), phone: p, organization: org.value.trim(), jobTitle: job.value.trim() });
     save.disabled = false;
-    if (err) { msg.textContent = err; msg.className = 'amsg err'; } else { msg.textContent = ''; save.classList.add('ok'); save.textContent = 'Saved'; toast('Your MeeGroup profile is saved.'); setTimeout(close, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650); }
+    if (err) { msg.textContent = err; msg.className = 'amsg err'; } else { msg.textContent = ''; save.classList.add('ok'); save.textContent = 'Saved'; toast('Your MeeBuilds profile is saved.'); setTimeout(close, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650); }
   } }, 'Save');
-  const head = (x: () => void) => h('div.ahead', avatar(u, 56), h('div.aident', h('small', s.needsProfile ? 'Welcome to MeeGroup' : 'MeeGroup account'), h('strong', u.name || u.email), h('span', u.email)),
+  const head = (x: () => void) => h('div.ahead', avatar(u, 56), h('div.aident', h('small', s.needsProfile ? 'Welcome to MeeBuilds' : 'MeeBuilds account'), h('strong', u.name || u.email), h('span', u.email)),
     h('button.ib.xbtn', { 'aria-label': 'Close', onclick: x }, svgIcon('<path d="M6 6l12 12M18 6L6 18"/>', 18)));
-  const close = dialog(s.needsProfile ? 'Welcome to MeeGroup' : 'Your MeeGroup account', h('div.abody',
-    h('section.agroup', h('div.aprohead', h('strong', 'Profile'), h('span', s.needsProfile ? 'Add a few details now or later. They are shared with the other Mee apps, so you only enter them once.' : 'Shared with MeeBI, MeeForms, MeeSite and the other Mee apps.')),
+  const close = dialog(s.needsProfile ? 'Welcome to MeeBuilds' : 'Your MeeBuilds account', h('div.abody',
+    h('section.agroup', h('div.aprohead', h('strong', 'Profile'), h('span', s.needsProfile ? 'Add a few details now or later. They are shared with the other MeeBuilds Applications, so you only enter them once.' : 'Shared with MeeBI, MeeForms, MeeSite and the other MeeBuilds Applications.')),
       s.profileDown ? h('p.amsg.err', "Your saved details can't be reached right now. You are signed in, but changes may not save.") : null,
       h('div.afields', field('Name', name), field('Email', email), field('Phone (optional)', phone), field('Organisation (optional)', org), field('Role (optional)', job))),
     msg,
     h('div.dlgfoot', h('button.btn.ghost', { onclick: async () => { await signOut(); close(); toast('Signed out.'); } }, 'Sign out'), save),
-    h('details.adanger', h('summary', 'Delete my MeeGroup account'),
-      h('p.muted', 'This deletes your account and profile in every Mee app, not only MeePDF. Your PDF files are not stored anywhere, so there is nothing else to remove. This cannot be undone.'),
-      (() => { const b = h('button.btn.danger', { onclick: async () => { if (!confirm(`Delete the MeeGroup account ${u.email} everywhere? This cannot be undone.`)) return; b.disabled = true; const err = await deleteAccount(); b.disabled = false; if (err) toast(err, 'err'); else { close(); toast('Your MeeGroup account was deleted.'); } } }, 'Delete account'); return b; })()),
+    h('details.adanger', h('summary', 'Delete my MeeBuilds account'),
+      h('p.muted', 'This deletes your account and profile in every MeeBuilds Application, not only MeePDF. Your PDF files are not stored anywhere, so there is nothing else to remove. This cannot be undone.'),
+      (() => { const b = h('button.btn.danger', { onclick: async () => { if (!confirm(`Delete the MeeBuilds account ${u.email} everywhere? This cannot be undone.`)) return; b.disabled = true; const err = await deleteAccount(); b.disabled = false; if (err) toast(err, 'err'); else { close(); toast('Your MeeBuilds account was deleted.'); } } }, 'Delete account'); return b; })()),
     h('p.muted.small', 'See the ', h('a', { href: '/privacy' }, 'Privacy Policy'), ' and ', h('a', { href: '/terms' }, 'Terms'), '.')), head);
 }
 
@@ -75,8 +75,8 @@ export function openSignIn() {
     const e = await signIn(); btn.disabled = false;
     if (e) err.textContent = e; else { close(); const st = getState(); if (st.banned) toast(BANNED_MESSAGE, 'err'); else if (st.needsProfile) openAccount(); else toast('Signed in.'); }
   } }, svgIcon('<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/>', 18), 'Continue with Google');
-  const close = dialog('Sign in to MeeGroup', h('div',
-    h('p', 'One account for MeePDF, MeeBI, MeeForms, MeeSite and the other Mee apps. Signing in is optional: every PDF tool works without it.'),
+  const close = dialog('Sign in to MeeBuilds', h('div',
+    h('p', 'One account for MeePDF, MeeBI, MeeForms, MeeSite and the other MeeBuilds Applications. Signing in is optional: every PDF tool works without it.'),
     h('p.muted', 'Your PDF files are never uploaded or linked to your account. The account keeps only your name, email, picture and any details you add.'),
     btn, err,
     h('p.muted.small', 'By continuing you agree to the ', h('a', { href: '/terms' }, 'Terms'), ' and the ', h('a', { href: '/privacy' }, 'Privacy Policy'), '.')));
@@ -87,7 +87,7 @@ export function accountButton() {
   const host = h('span.acctslot');
   subscribe((s) => {
     host.replaceChildren(s.user
-      ? h('button.acctbtn', { 'aria-label': `Your MeeGroup account, ${s.user.name || s.user.email}`, title: s.user.email, onclick: openAccount }, avatar(s.user), h('span.acctname', (s.user.name || s.user.email).split(' ')[0]))
+      ? h('button.acctbtn', { 'aria-label': `Your MeeBuilds account, ${s.user.name || s.user.email}`, title: s.user.email, onclick: openAccount }, avatar(s.user), h('span.acctname', (s.user.name || s.user.email).split(' ')[0]))
       : s.status === 'restoring' ? h('span.acctbtn.wait', 'Sign in')
       : h('button.acctbtn', { onpointerenter: preload, onfocus: preload, ontouchstart: preload, onclick: s.banned ? openAccount : quickSignIn }, svgIcon('<circle cx="12" cy="9" r="3.2"/><path d="M5.5 19a6.5 6.5 0 0 1 13 0"/>', 18), h('span.acctlabel', 'Sign in')));
   });
