@@ -7,6 +7,7 @@
  */
 import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, popGraphicsState, pushGraphicsState, rgb, setCharacterSpacing } from 'pdf-lib';
 import JSZip from 'jszip';
+import { assertZipSize } from './zipguard';
 import { canEncode, textImage } from './text';
 import { customSets, embedOpenFont, metrics } from './fonts';
 
@@ -129,7 +130,7 @@ type Sec = { cols: number; gap: number; els: El[]; w: number; h: number; top: nu
 export type DocxPdfOpts = { page: 'doc' | 'a4' | 'letter'; landscape?: boolean; serif?: boolean };
 
 export async function docxToPdf(data: Uint8Array, opt: DocxPdfOpts): Promise<Uint8Array> {
-  const zip = await JSZip.loadAsync(data);
+  const zip = await JSZip.loadAsync(data); assertZipSize(zip);
   const text = async (p: string) => { const f = zip.file(p); return f ? f.async('string') : null; };
   const parse = (s: string) => new DOMParser().parseFromString(s, 'application/xml');
   const docS = await text('word/document.xml');

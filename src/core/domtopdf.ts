@@ -5,6 +5,8 @@ import { canEncode, textImage } from './text';
 const ALIASES: [string, string][] = [['Arial', 'arimo'], ['Helvetica', 'arimo'], ['Times New Roman', 'tinos'], ['Courier New', 'cousine'], ['Calibri', 'carlito'], ['Cambria', 'caladea'],
   ['Inter', 'inter'], ['Open Sans', 'open-sans'], ['Roboto', 'roboto'], ['Lato', 'lato'], ['Lora', 'lora'], ['Merriweather', 'merriweather'], ['Playfair Display', 'playfair-display'], ['Montserrat', 'montserrat'], ['Poppins', 'poppins'], ['Source Sans 3', 'source-sans-3'], ['Nunito', 'nunito'], ['Crimson Text', 'crimson-text'],
   ['Georgia', 'lora'], ['Garamond', 'lora'], ['Palatino', 'lora'], ['Book Antiqua', 'lora'], ['Baskerville', 'lora'], ['Verdana', 'open-sans'], ['Tahoma', 'open-sans'], ['Segoe UI', 'open-sans'], ['Trebuchet MS', 'open-sans'], ['Gill Sans', 'open-sans']];
+// Untrusted HTML may not fetch anything from the network: only data:/blob: pictures and our own fonts load.
+const lock = () => `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src ${location.origin}">`;
 const fontCss = () => {
   const base = `${location.origin}${import.meta.env.BASE_URL}vendor/fonts/`;
   return ALIASES.flatMap(([n, p]) => [400, 700].flatMap((w) => ['normal', 'italic'].map((st) => `@font-face{font-family:"${n}";font-weight:${w};font-style:${st};src:url(${base}${p}-${w}-${st}.woff)}`))).join('');
@@ -23,7 +25,7 @@ export async function domToPdf(html: string, o: DomPdfOpts): Promise<Uint8Array>
   fr.style.cssText = `position:fixed;left:-99999px;top:0;width:${wpx}px;height:800px;border:0`;
   document.body.appendChild(fr);
   try {
-    await new Promise<void>((res) => { fr.onload = () => res(); fr.srcdoc = html.replace(/<head([^>]*)>/i, `<head$1><style>${fontCss()}</style>`).replace(/^(?![\s\S]*<head)/i, `<style>${fontCss()}</style>`); });
+    await new Promise<void>((res) => { fr.onload = () => res(); fr.srcdoc = html.replace(/<head([^>]*)>/i, `<head$1>${lock()}<style>${fontCss()}</style>`).replace(/^(?![\s\S]*<head)/i, `${lock()}<style>${fontCss()}</style>`); });
     const win = fr.contentWindow!, doc = fr.contentDocument!;
     await Promise.race([doc.fonts.ready, new Promise((r) => setTimeout(r, 4000))]);
     await Promise.all([...doc.images].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = () => r(0); setTimeout(r, 4000); }))));

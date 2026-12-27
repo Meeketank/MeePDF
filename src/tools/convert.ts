@@ -336,6 +336,7 @@ export const wordToPdf: Tool = {
     try {
       return [pdfOut(name, await docxToPdf(data, { page: o.page as 'doc', landscape: !!o.land, serif: !!o.serif }))];
     } catch (e) {
+      if (/too large once unpacked/.test((e as Error).message)) throw e;
       if (!/not a Word|could not be read/.test((e as Error).message) && !/zip|central directory/i.test((e as Error).message)) console.warn('layout engine failed, using simple converter', e);
       let html: string;
       try { html = (await mammoth.convertToHtml({ arrayBuffer: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer })).value; } catch { throw new Error('This file could not be read as a Word .docx document.'); }
