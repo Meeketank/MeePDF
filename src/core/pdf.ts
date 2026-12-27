@@ -81,7 +81,9 @@ export async function zipOuts(outs: Out[], name = 'meepdf.zip'): Promise<Out> {
   return { name, data: await z.generateAsync({ type: 'uint8array' }), mime: 'application/zip' };
 }
 
-export type TextLine = { text: string; x: number; y: number; size: number; w: number; bold: boolean; items: { str: string; x: number; w: number; size?: number; bold?: boolean; italic?: boolean; fam?: 'r' | 's' | 'm'; color?: string; face?: string }[] };
+/** Symbol-font private-use characters (Word bullets and ticks) written as real Unicode, so they show in any font. */
+const SYMBOLS: Record<string, string> = { '\uF0B7': '\u2022', '\uF0A7': '\u25AA', '\uF0D8': '\u27A2', '\uF076': '\u2756', '\uF0FC': '\u2713', '\uF0A8': '\u2610', '\uF06E': '\u25A0', '\uF0E0': '\u2192' };
+export type TextLine = { text: string; x: number; y: number; size: number; w: number; bold: boolean; items: { str: string; x: number; w: number; size?: number; bold?: boolean; italic?: boolean; fam?: 'r' | 's' | 'm'; color?: string; face?: string; bg?: string }[] };
 export type PageText = { width: number; height: number; lines: TextLine[] };
 
 /** Text of one page grouped into lines, y measured from the top in PDF points. */
@@ -92,17 +94,26 @@ export async function pageText(doc: PdfJsDoc, n: number, withColor = false): Pro
   let pix: ImageData | null = null;
   const SC = 1.5;
   if (withColor) { try { const c = document.createElement('canvas'); await renderPage(doc, n, SC, c); pix = c.getContext('2d')!.getImageData(0, 0, c.width, c.height); } catch { pix = null; } }
+  /** The page colour just left of a text box (a table cell's fill), when it is not white. */
+  const bgAt = (x: number, top: number, h: number): string | undefined => {
+    if (!pix) return undefined;
+    const xx = Math.max(0, Math.min(pix.width - 1, Math.round((x - 2) * SC))), yy = Math.max(0, Math.min(pix.height - 1, Math.round((top + h / 2) * SC)));
+    const i = (yy * pix.width + xx) * 4, r = pix.data[i], g = pix.data[i + 1], b = pix.data[i + 2];
+    return r + g + b > 735 ? undefined : [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  };
   /** The ink colour of a text box: the pixel that is furthest from white. */
   const inkAt = (x: number, top: number, w: number, h: number): string | undefined => {
     if (!pix) return undefined;
+    // text on a coloured fill (white on navy, say): measure against that fill, not against white
+    const bgc = bgAt(x, top, h), ref = bgc ? [0, 2, 4].map((k) => parseInt(bgc.slice(k, k + 2), 16)) : [255, 255, 255];
     const x0 = Math.max(0, Math.floor(x * SC)), x1 = Math.min(pix.width, Math.ceil((x + w) * SC)), y0 = Math.max(0, Math.floor(top * SC)), y1 = Math.min(pix.height, Math.ceil((top + h) * SC));
     let best = 0, br = 0, bg = 0, bb = 0;
-    for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { const i = (yy * pix.width + xx) * 4; const d = 765 - pix.data[i] - pix.data[i + 1] - pix.data[i + 2]; if (d > best) { best = d; br = pix.data[i]; bg = pix.data[i + 1]; bb = pix.data[i + 2]; } }
+    for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { const i = (yy * pix.width + xx) * 4; const d = Math.abs(pix.data[i] - ref[0]) + Math.abs(pix.data[i + 1] - ref[1]) + Math.abs(pix.data[i + 2] - ref[2]); if (d > best) { best = d; br = pix.data[i]; bg = pix.data[i + 1]; bb = pix.data[i + 2]; } }
     if (best < 60) return undefined;
     if (br < 70 && bg < 70 && bb < 70 && Math.max(br, bg, bb) - Math.min(br, bg, bb) < 30) return undefined;
     return [br, bg, bb].map((v) => v.toString(16).padStart(2, '0')).join('');
   };
-  type It = { str: string; x: number; y: number; size: number; w: number; bold: boolean; italic: boolean; fam: 'r' | 's' | 'm'; color?: string; face?: string };
+  type It = { str: string; x: number; y: number; size: number; w: number; bold: boolean; italic: boolean; fam: 'r' | 's' | 'm'; color?: string; face?: string; bg?: string };
   const items: It[] = [];
   for (const it of tc.items as { str: string; transform: number[]; width: number; fontName?: string }[]) {
     if (!('str' in it) || !it.str.trim()) continue;
@@ -114,14 +125,14 @@ export async function pageText(doc: PdfJsDoc, n: number, withColor = false): Pro
     const fam = /mono|courier|consolas/i.test(fn) ? 'm' : /serif/i.test(style?.fontFamily ?? '') && !/sans/i.test(style?.fontFamily ?? '') ? 'r' : /times|georgia|garamond|palatino|crimson|book|minion|cambria/i.test(fn) ? 'r' : 's';
     let face: string | undefined;
     try { const fo = it.fontName && page.commonObjs.has(it.fontName) ? (page.commonObjs.get(it.fontName) as { name?: string }) : null; face = fo?.name; } catch { /* not loaded */ }
-    items.push({ str: it.str, x: e, y: vp.height - f, size, w: it.width, bold: bold || /bold/i.test(face ?? ''), italic: /italic|oblique/i.test(fn + (face ?? '')), fam, color: inkAt(e, vp.height - f - size * 0.85, it.width, size * 1.05), face });
+    items.push({ str: it.str.replace(/[\uF000-\uF8FF]/g, (c) => SYMBOLS[c] ?? '\u2022'), x: e, y: vp.height - f, size, w: it.width, bold: bold || /bold/i.test(face ?? ''), italic: /italic|oblique/i.test(fn + (face ?? '')), fam, color: inkAt(e, vp.height - f - size * 0.85, it.width, size * 1.05), face, bg: bgAt(e, vp.height - f - size * 0.85, size * 1.05) });
   }
   const lines: TextLine[] = [];
   const sorted = items.sort((p, q) => Math.abs(p.y - q.y) < Math.min(p.size, q.size) * 0.5 ? p.x - q.x : p.y - q.y);
   for (const it of sorted) {
     const l = lines.find((ln) => Math.abs(ln.y - it.y) < Math.max(2, it.size * 0.4));
-    if (l) l.items.push({ str: it.str, x: it.x, w: it.w, size: it.size, bold: it.bold, italic: it.italic, fam: it.fam, color: it.color, face: it.face });
-    else lines.push({ text: '', x: it.x, y: it.y, size: it.size, w: 0, bold: it.bold, items: [{ str: it.str, x: it.x, w: it.w, size: it.size, bold: it.bold, italic: it.italic, fam: it.fam, color: it.color, face: it.face }] });
+    if (l) l.items.push({ str: it.str, x: it.x, w: it.w, size: it.size, bold: it.bold, italic: it.italic, fam: it.fam, color: it.color, face: it.face, bg: it.bg });
+    else lines.push({ text: '', x: it.x, y: it.y, size: it.size, w: 0, bold: it.bold, items: [{ str: it.str, x: it.x, w: it.w, size: it.size, bold: it.bold, italic: it.italic, fam: it.fam, color: it.color, face: it.face, bg: it.bg }] });
   }
   for (const l of lines) {
     l.items.sort((p, q) => p.x - q.x);

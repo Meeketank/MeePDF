@@ -2,13 +2,13 @@
  * PDF to Word that keeps the page: same page size and margins, each PDF page on its own Word page,
  * paragraphs rebuilt with their alignment, indents, spacing and line pitch, bold/italic/size runs,
  * pictures in place, repeating headers and footers turned into a real header, footer and page number.
- * shortcut: colours, letter spacing and exact font names are not available from PDF text, so black text
- * in Times/Arial/Courier is written, and columns are read as one flow.
+ * shortcut: two columns of running text become a real two-column Word section; three or more columns are read as one flow.
+ * Vector drawings, text that wraps around a picture and table border colours are not rebuilt.
  */
 import * as pdfjs from 'pdfjs-dist';
 import type { PageText, TextLine, PdfJsDoc } from './pdf';
-import { cellsOf, isRow } from './pdf';
-import type { HF, LDoc, LPara, LRun } from './ooxml';
+import { isRow } from './pdf';
+import type { HF, LCell, LDoc, LPara, LRun } from './ooxml';
 
 export type Placed = { x: number; top: number; w: number; h: number; canvas: HTMLCanvasElement };
 
@@ -46,7 +46,9 @@ export async function placedImages(doc: PdfJsDoc, n: number): Promise<Placed[]> 
         g.putImageData(new ImageData(px, obj.width, obj.height), 0, 0);
       } else continue;
       const w = Math.hypot(m[0], m[1]), h = Math.hypot(m[2], m[3]);
-      res.push({ x: m[4], top: vp.height - (m[5] + m[3]), w, h, canvas: c });
+      // the picture's corners on the page, so flipped or rotated placements still land in the right place
+      const xs = [m[4], m[4] + m[0] + m[2]], ys = [m[5], m[5] + m[1] + m[3]];
+      res.push({ x: Math.min(...xs), top: vp.height - Math.max(...ys), w, h, canvas: c });
     }
   }
   return res;
@@ -110,6 +112,54 @@ function runsOf(lines: TextLine[], spLines: TextLine[], table: Map<string, numbe
   return runs.filter((r) => r.text).map(({ dw, n, ...r }) => { if (r.face) return r; const sp = n ? Math.max(-1.5, Math.min(8, dw / n)) : Math.max(-1.5, Math.min(0.5, table.get(`${r.font}${r.size}${r.b ? 'b' : ''}${r.i ? 'i' : ''}`) ?? 0)); const sp2 = sp - (r.size ?? 12) * (n ? 0.01 : 0.024); return Math.abs(sp2) > 0.03 ? { ...r, sp: Math.round(sp2 * 100) / 100 } : r; });
 }
 
+
+type ColRegion = { g: number; y0: number; y1: number; l1: number; r1: number; l2: number; r2: number };
+const lineOf = (items: TextLine['items'], ref: TextLine): TextLine => {
+  let s = '', prevEnd = -1;
+  for (const i of items) { if (prevEnd >= 0 && i.x - prevEnd > ref.size * 0.15 && !s.endsWith(' ') && !i.str.startsWith(' ')) s += ' '; s += i.str; prevEnd = i.x + i.w; }
+  return { ...ref, items, text: s.replace(/\s+/g, ' ').trim(), x: items[0].x, w: prevEnd - items[0].x };
+};
+/** Finds two columns of running text on a page: lines that split in two by one wide gap, in the same place, line after line. */
+function findColumns(lines: TextLine[], L: number, R: number): ColRegion | null {
+  type Q = { l: TextLine; g0: number; g1: number; i: number };
+  const qs: Q[] = [];
+  const oneGap = new Map<TextLine, { a: number; b: number }>();
+  lines.forEach((l) => {
+    const gaps: { k: number; a: number; b: number }[] = [];
+    l.items.forEach((it, k) => { if (k) { const a = l.items[k - 1].x + l.items[k - 1].w; if (it.x - a > Math.max(10, l.size * 0.9)) gaps.push({ k, a, b: it.x }); } });
+    if (gaps.length !== 1) return;
+    oneGap.set(l, gaps[0]);
+    const k = gaps[0].k;
+    const lt = l.items.slice(0, k).map((i) => i.str).join('').trim().length, rt = l.items.slice(k).map((i) => i.str).join('').trim().length;
+    if (lt >= 12 && rt >= 12) qs.push({ l, g0: gaps[0].a, g1: gaps[0].b, i: k });
+  });
+  if (qs.length < 4) return null;
+  const c = pct(qs.map((q) => (q.g0 + q.g1) / 2), 0.5);
+  const use = qs.filter((q) => q.g0 <= c && q.g1 >= c);
+  if (use.length < 4) return null;
+  const g0 = Math.max(...use.map((q) => q.g0)), g1 = Math.min(...use.map((q) => q.g1));
+  if (g1 - g0 < 4) return null;
+  const g = (g0 + g1) / 2;
+  const lefts = use.map((q) => q.l.items.slice(0, q.i)), rights = use.map((q) => q.l.items.slice(q.i));
+  const l1 = pct(lefts.map((a) => a[0].x), 0.1), r1 = pct(lefts.map((a) => a[a.length - 1].x + a[a.length - 1].w), 0.9);
+  const l2 = pct(rights.map((a) => a[0].x), 0.1), r2 = pct(rights.map((a) => a[a.length - 1].x + a[a.length - 1].w), 0.9);
+  // running text fills its column; table cells and short labels do not
+  if (pct(lefts.map((a) => a[a.length - 1].x + a[a.length - 1].w), 0.5) < g0 - 0.2 * (g0 - L) - 6) return null;
+  void R;
+  // the block of lines around them that stays on one side of the gutter or splits at it
+  const sideOf = (l: TextLine) => { const straddle = l.items.some((it) => it.x < g - 1 && it.x + it.w > g + 1); if (straddle) return 0; const left = l.items.some((it) => it.x + it.w <= g), right = l.items.some((it) => it.x >= g); return left && right ? 3 : left ? 1 : right ? 2 : 0; };
+  let best: { a: number; b: number; n: number } | null = null, a = -1, n = 0;
+  const set = new Set(use.map((q) => q.l));
+  for (let i = 0; i <= lines.length; i++) {
+    // a line with text on both sides must be one of the two-column lines (one gap), not a table row
+    const ok = i < lines.length && sideOf(lines[i]) !== 0 && (sideOf(lines[i]) !== 3 || (oneGap.has(lines[i]) && oneGap.get(lines[i])!.a <= g + 2 && oneGap.get(lines[i])!.b >= g - 2));
+    if (ok) { if (a < 0) { a = i; n = 0; } if (set.has(lines[i])) n++; }
+    else { if (a >= 0 && n >= 4 && (!best || n > best.n)) best = { a, b: i - 1, n }; a = -1; }
+  }
+  if (!best) return null;
+  return { g, y0: lines[best.a].y - lines[best.a].size, y1: lines[best.b].y + lines[best.b].size * 0.3, l1, r1, l2, r2 };
+}
+
 export type PdfWordPage = { lines: TextLine[]; images: Placed[]; scan?: { canvas: HTMLCanvasElement } | { text: string } };
 
 export function layoutDocument(pages: PageText[], imgs: Placed[][], keepPages: boolean): { paras: LPara[]; doc: LDoc; pagesOf: number[] } {
@@ -128,8 +178,11 @@ export function layoutDocument(pages: PageText[], imgs: Placed[][], keepPages: b
     return keep;
   });
   const all = body.flat();
-  const L = pct(all.map((l) => l.x), 0.1), R = pct(all.map((l) => l.x + l.w), 0.9);
-  const mid = (L + R) / 2;
+  let L = pct(all.map((l) => l.x), 0.1), R = pct(all.map((l) => l.x + l.w), 0.9);
+  let mid = (L + R) / 2;
+  const Lg = L, Rg = R, midg = mid;
+  const regions = body.map((b) => findColumns(b, L, R));
+  const Rmax = pct(all.map((l) => l.x + l.w), 0.98);
   const firstTops = body.map((b) => (b[0] ? b[0].y - b[0].size * 0.95 : Infinity)).filter((v) => isFinite(v));
   const lastBots = body.map((b) => (b.length ? b[b.length - 1].y + b[b.length - 1].size * 0.25 : -Infinity)).filter((v) => isFinite(v));
   const top = Math.max(0, Math.floor(pct(firstTops, 0.1)));
@@ -150,7 +203,17 @@ export function layoutDocument(pages: PageText[], imgs: Placed[][], keepPages: b
   const ftrDist = ftrRef ? Math.max(0, Math.round(ph - ftrRef.y - ftrRef.size * 0.25)) : 30;
   /* line pitch */
   const ratios: number[] = [];
-  for (const b of body) for (let i = 1; i < b.length; i++) { const g = b[i].y - b[i - 1].y; if (Math.abs(b[i].size - b[i - 1].size) < 0.5 && g > 0 && g < b[i].size * 2.2) ratios.push(g / b[i].size); }
+  // line pitch is measured down one column at a time
+  const seqs: TextLine[][] = [];
+  body.forEach((b, pi) => {
+    const reg = regions[pi];
+    if (!reg) { seqs.push(b); return; }
+    const inR = (l: TextLine) => l.y >= reg.y0 && l.y <= reg.y1;
+    seqs.push(b.filter((l) => !inR(l)));
+    seqs.push(b.filter((l) => inR(l) && l.items.some((it) => it.x + it.w / 2 < reg.g)).map((l) => lineOf(l.items.filter((it) => it.x + it.w / 2 < reg.g), l)));
+    seqs.push(b.filter((l) => inR(l) && l.items.some((it) => it.x + it.w / 2 >= reg.g)).map((l) => lineOf(l.items.filter((it) => it.x + it.w / 2 >= reg.g), l)));
+  });
+  for (const b of seqs) for (let i = 1; i < b.length; i++) { const g = b[i].y - b[i - 1].y; if (Math.abs(b[i].size - b[i - 1].size) < 0.5 && g > 0 && g < b[i].size * 2.2) ratios.push(g / b[i].size); }
   const ratio = median(ratios) || 1.3;
   let bottom = Math.max(10, Math.floor(ph - pct(lastBots, 0.9) - 6));
   const sparePitch = (median(all.map((l) => l.size)) || 11) * ratio;
@@ -176,7 +239,8 @@ export function layoutDocument(pages: PageText[], imgs: Placed[][], keepPages: b
     }
     for (const [k, v] of acc) spTable.set(k, median(v));
   }
-  const centered = (l: TextLine) => Math.abs(l.x + l.w / 2 - mid) < 4 && l.x - L > 6 && R - (l.x + l.w) > 6;
+  let curCol = 0, firstInCol = false, regGap = 0;
+  const centered = (l: TextLine) => (Math.abs(l.x + l.w / 2 - mid) < 4 || (curCol === 0 && Math.abs(l.x + l.w / 2 - pw / 2) < 4)) && l.x - L > 6 && R - (l.x + l.w) > 6;
   const paras: LPara[] = [];
   const pagesOf: number[] = [];
   const sigs = pages.map((_, i) => `${hfLines[i].h ? 'h' : '-'}${hfLines[i].f ? 'f' : '-'}`);
@@ -185,12 +249,29 @@ export function layoutDocument(pages: PageText[], imgs: Placed[][], keepPages: b
   const numOf = (i: number) => { const t = hfLines[i].f?.text ?? hfLines[i].h?.text; const m = t && /\d+/.exec(t); return m ? Number(m[0]) : undefined; };
 
   for (let pi = 0; pi < n; pi++) {
-    type Item = { y: number; line?: TextLine; img?: Placed };
-    const items: Item[] = [...body[pi].map((l) => ({ y: l.y - l.size, line: l })), ...(imgs[pi] ?? []).filter((im) => im.w > 6 && im.h > 6 && im.w < pw * 1.05).map((im) => ({ y: im.top, img: im }))].sort((a, b) => a.y - b.y);
+    type Item = { y: number; line?: TextLine; img?: Placed; col?: 1 | 2 };
+    const reg = regions[pi];
+    const inReg = (y: number) => !!reg && y >= reg.y0 && y <= reg.y1;
+    const lineItems: Item[] = [];
+    for (const l of body[pi]) {
+      if (!reg || !inReg(l.y)) { lineItems.push({ y: l.y - l.size, line: l }); continue; }
+      const li = l.items.filter((it) => it.x + it.w / 2 < reg.g), ri = l.items.filter((it) => it.x + it.w / 2 >= reg.g);
+      if (li.length) lineItems.push({ y: l.y - l.size, line: li.length === l.items.length ? l : lineOf(li, l), col: 1 });
+      if (ri.length) lineItems.push({ y: l.y - l.size, line: ri.length === l.items.length ? l : lineOf(ri, l), col: 2 });
+    }
+    const imgItems: Item[] = (imgs[pi] ?? []).filter((im) => im.w > 6 && im.h > 6).map((im) => ({ y: im.top, img: im, col: reg && inReg(im.top + im.h / 2) && im.w < (reg.r2 - reg.l1) * 0.6 ? (im.x + im.w / 2 < reg.g ? 1 : 2) : undefined } as Item));
+    let items: Item[] = [...lineItems, ...imgItems].sort((a, b) => a.y - b.y);
+    if (reg) { const c1 = items.filter((i) => i.col === 1), c2 = items.filter((i) => i.col === 2), rest = items.filter((i) => !i.col); items = [...rest.filter((i) => i.y < reg.y0), ...c1, ...c2, ...rest.filter((i) => i.y >= reg.y0)]; }
     const startIdx = paras.length;
     if (pi === 0 || sigs[pi] !== sigs[pi - 1]) secStart = numOf(pi);
     prevBottom = top;
     let cur: TextLine[] = [];
+    curCol = 0; firstInCol = false; regGap = 0;
+    const geom = reg ? { w1: reg.r1 - reg.l1 + 2, gap: Math.max(6, reg.l2 - reg.r1 - 2), w2: reg.r2 - reg.l2 + 2 } : undefined;
+    const tag = () => {
+      const q = paras[paras.length - 1];
+      if (curCol && geom) { q.cols = 2; q.cgeom = geom; if (firstInCol) { q.before = curCol === 1 ? Math.round((regGap + (q.before ?? 0)) * 10) / 10 : 0; if (curCol === 2) { const pv = paras[paras.length - 2]; if (pv?.runs && pv.cols === 2) pv.colBreakAfter = true; else q.colBreak = true; } firstInCol = false; } }
+    };
     const flush = () => {
       if (!cur.length) return;
       const ls = cur; cur = [];
@@ -202,24 +283,82 @@ export function layoutDocument(pages: PageText[], imgs: Placed[][], keepPages: b
       const lefts = ls.slice(1).map((l) => l.x);
       const minRest = lefts.length ? Math.min(...lefts) : first.x;
       let align: LPara['align'] = c ? 'center' : rightFlush ? 'both' : 'left';
-      if (!c && ls.length === 1 && Math.abs(first.x + first.w - R) < 3 && first.x - L > (R - L) * 0.3) align = 'right';
+      if (!c && ls.length === 1 && (first.x + first.w > R - 3 || Math.abs(first.x + first.w - Rmax) < 4) && first.x - L > (R - L) * 0.3) align = 'right';
       const left = c || align === 'right' ? 0 : Math.max(0, minRest - L);
       const firstInd = c || align === 'right' ? 0 : ls.length > 1 ? first.x - minRest : 0;
       const topOfLine = first.y - 0.8 * pitch;
       const before = Math.max(0, topOfLine - prevBottom);
       const spLines = align === 'both' ? [] : ls;
       paras.push({ runs: runsOf(ls, spLines, spTable), align, left: left > 1 ? Math.round(left * 10) / 10 : 0, first: Math.abs(firstInd) > 1 ? Math.round(firstInd * 10) / 10 : 0, before: Math.round(before * 10) / 10, line: Math.round(pitch * 10) / 10, pageBreak: false });
-      pagesOf[paras.length - 1] = pi;
+      pagesOf[paras.length - 1] = pi; tag();
       prevBottom = ls[ls.length - 1].y + 0.2 * pitch;
     };
-    const rowRun: string[][] = [];
+    const rowRun: TextLine[] = [];
     const flushRows = () => {
       if (!rowRun.length) return;
-      const w = Math.max(...rowRun.map((r) => r.length));
-      paras.push({ table: rowRun.splice(0).map((r) => Array.from({ length: w }, (_, c) => r[c] ?? '')), before: 0 });
-      pagesOf[paras.length - 1] = pi;
+      const rows = rowRun.splice(0);
+      const split = rows.map((l) => {
+        const g: TextLine['items'][] = []; let end = -1;
+        for (const it of l.items) { if (end >= 0 && it.x - end > Math.max(5.5, l.size * 0.6) && g.length) g.push([it]); else if (g.length) g[g.length - 1].push(it); else g.push([it]); end = it.x + it.w; }
+        return g;
+      });
+      const PAD = 4;
+      const nCols = split[0].length;
+      const same = nCols >= 2 && split.every((r) => r.length === nCols);
+      const box = (c: TextLine['items']) => [c[0].x, c[c.length - 1].x + c[c.length - 1].w] as const;
+      let edges: number[], colOf: (x: number, ri: number, ci: number) => number;
+      if (same) {
+        // every row has the same cells: column k is the k-th cell, its edge falls between the text of neighbouring columns
+        const lo = Array.from({ length: nCols }, (_, k) => Math.min(...split.map((r) => box(r[k])[0])));
+        const hi = Array.from({ length: nCols }, (_, k) => Math.max(...split.map((r) => box(r[k])[1])));
+        edges = lo.map((x, k) => (k === 0 ? Math.max(0, x - PAD) : Math.min(x - PAD, (hi[k - 1] + x) / 2)));
+        colOf = (_x, _ri, ci) => ci;
+      } else {
+        const xs = split.flat().map((c) => c[0].x).sort((a, b) => a - b);
+        const starts: number[] = [];
+        for (const x of xs) { if (!starts.length || x - starts[starts.length - 1] > 6) starts.push(x); }
+        edges = starts.map((x, k) => (k === 0 ? Math.max(0, x - PAD) : x - PAD));
+        colOf = (x) => { let k = 0; for (let i = 0; i < starts.length; i++) if (x >= starts[i] - 3) k = i; return k; };
+      }
+      const tr = Math.max(R, ...rows.map((l) => l.x + l.w + PAD));
+      const colw = edges.map((e, k) => (k + 1 < edges.length ? edges[k + 1] : Math.min(tr, Rg + 1)) - e).map((w) => Math.max(18, Math.round(w * 10) / 10));
+      // a column is right or centre aligned when its cells line up on that edge in at least two rows
+      const colAlign = edges.map((_, k): 'left' | 'right' | 'center' => {
+        const bs = split.map((r, ri) => ({ b: same ? box(r[k]) : box(r.find((c) => colOf(c[0].x, ri, 0) === k) ?? r[0]) }));
+        if (bs.length < 2) return 'left';
+        const lefts = bs.map((q) => q.b[0]), rights = bs.map((q) => q.b[1]), centres = bs.map((q) => (q.b[0] + q.b[1]) / 2);
+        const fits = (v: number[]) => v.filter((x) => Math.abs(x - pct(v, 0.5)) < 2).length >= Math.max(2, Math.ceil(v.length * 0.5));
+        if (fits(lefts)) return 'left';
+        if (fits(rights)) return 'right';
+        if (fits(centres)) return 'center';
+        return 'left';
+      });
+      const cells: LCell[][] = rows.map((l, ri) => {
+        const row: LCell[] = edges.map(() => ({ runs: [] }));
+        split[ri].forEach((its, ci) => {
+          const k = colOf(its[0].x, ri, ci);
+          const cl = lineOf(its, l), [cx0, cx1] = box(its);
+          const colMid = colAlign[k] === 'right' ? pct(split.map((r) => (same ? box(r[k])[1] : cx1)), 0.5) : 0;
+          const exact = colAlign[k] === 'right' ? Math.abs(cx1 - colMid) < 2 : colAlign[k] === 'center' ? Math.abs((cx0 + cx1) / 2 - pct(split.map((r) => (same ? (box(r[k])[0] + box(r[k])[1]) / 2 : 0)), 0.5)) < 2 : false;
+          // aligned columns use real Word alignment; any other cell is placed at its exact position with an indent
+          row[k] = { runs: runsOf([cl], [], spTable), align: exact ? colAlign[k] : 'left', ind: exact ? 0 : Math.max(0, cx0 - (edges[k] + PAD)), fill: its[0].bg };
+        });
+        const f = row.find((c) => c.fill)?.fill; if (f) for (const c of row) if (!c.runs.length) c.fill = f;
+        return row;
+      });
+      const rowh = rows.map((l, i) => (rows[i + 1] ? Math.max(0, rows[i + 1].y - l.y) : l.size * 1.55));
+      const first = rows[0];
+      paras.push({ cells, colw, rowh, before: Math.max(0, first.y - 0.8 * first.size * ratio - prevBottom), left: 0 });
+      pagesOf[paras.length - 1] = pi; tag();
+      prevBottom = rows[rows.length - 1].y + (rowh[rowh.length - 1] - rows[rows.length - 1].size) * 0.5 + 2;
     };
     for (const it of items) {
+      if ((it.col ?? 0) !== curCol) {
+        flushRows(); flush();
+        curCol = it.col ?? 0;
+        if (curCol && reg) { firstInCol = true; if (curCol === 1) { regGap = Math.max(0, reg.y0 - prevBottom); } if (curCol === 1) { L = reg.l1; R = reg.r1; } else { L = reg.l2; R = reg.r2; } mid = (L + R) / 2; prevBottom = reg.y0; }
+        else { L = Lg; R = Rg; mid = midg; if (reg) prevBottom = reg.y1; }
+      }
       if (it.img) {
         flushRows(); flush();
         const im = it.img;
@@ -233,12 +372,12 @@ export function layoutDocument(pages: PageText[], imgs: Placed[][], keepPages: b
         for (let k = 3; k < px.length; k += 4) if (px[k] < 250) { alpha = true; break; }
         paras.push({ image: { data: new Uint8Array(0), ext: alpha ? 'png' : 'jpg', w, h }, align: isC ? 'center' : 'left', left: isC ? 0 : Math.max(0, Math.round((im.x - doc.left) * 10) / 10), before: Math.round(Math.max(0, im.top - prevBottom) * 10) / 10, pageBreak: false });
         (paras[paras.length - 1] as LPara & { _c?: HTMLCanvasElement })._c = im.canvas;
-        pagesOf[paras.length - 1] = pi;
+        pagesOf[paras.length - 1] = pi; tag();
         prevBottom = im.top + h;
         continue;
       }
       const l = it.line!;
-      if (isRow(l)) { flush(); rowRun.push(cellsOf(l)); prevBottom = l.y + 4; continue; }
+      if (isRow(l)) { flush(); rowRun.push(l); continue; }
       flushRows();
       const prev = cur[cur.length - 1];
       let isNew = false;
@@ -259,7 +398,7 @@ export function layoutDocument(pages: PageText[], imgs: Placed[][], keepPages: b
       if (isNew) flush();
       cur.push(l);
     }
-    flushRows(); flush();
+    flushRows(); flush(); L = Lg; R = Rg; mid = midg;
     if (paras.length === startIdx && keepPages) { paras.push({ runs: [{ text: '', size: 2 }], line: 4, before: 0, pageBreak: pi > 0 }); pagesOf[paras.length - 1] = pi; }
     if (paras.length > startIdx) {
       paras[startIdx].pageBreak = keepPages && pi > 0 && !paras.slice(0, startIdx).reverse().find(() => true)?.sectEnd;

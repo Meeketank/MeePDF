@@ -359,10 +359,15 @@ export async function readPptx(data: Uint8Array): Promise<PptSlide[]> {
 /* ------------- page-faithful Word writer (used by PDF to Word) ------------- */
 export type LRun = { sp?: number; color?: string; face?: string; text: string; b?: boolean; i?: boolean; size?: number; font?: 'r' | 's' | 'm' };
 export type HF = { before: string; after: string; hasPage: boolean; align: 'left' | 'center' | 'right'; size: number; font: 'r' | 's' | 'm'; b?: boolean; i?: boolean; sp?: number; color?: string; face?: string };
+export type LCell = { runs: LRun[]; align?: 'left' | 'center' | 'right'; fill?: string; ind?: number };
 export type LPara = {
+  /** A table with styled cells: column widths and row heights in points, as measured on the PDF page. */
+  cells?: LCell[][]; colw?: number[]; rowh?: number[];
   runs?: LRun[]; table?: string[][]; image?: { data: Uint8Array; ext: 'jpg' | 'png'; w: number; h: number };
   align?: 'left' | 'center' | 'right' | 'both'; left?: number; first?: number; before?: number; line?: number; pageBreak?: boolean;
-  sectEnd?: { header: boolean; footer: boolean; start?: number };
+  sectEnd?: { header: boolean; footer: boolean; start?: number; cont?: boolean };
+  /** 2 when the paragraph sits in a two column block; cgeom is that block's column widths and gap (points); colBreak starts the second column. */
+  after?: number; cols?: 1 | 2; cgeom?: { w1: number; gap: number; w2: number }; colBreak?: boolean; colBreakAfter?: boolean;
 };
 export type LDoc = { w: number; h: number; top: number; bottom: number; left: number; right: number; hdr: number; ftr: number; header?: HF; footer?: HF; last?: { header: boolean; footer: boolean; start?: number }; getFont?: (face: string, b: boolean, i: boolean) => Promise<Uint8Array | null> };
 const FONT = { r: 'Times New Roman', s: 'Arial', m: 'Courier New' } as const;
@@ -374,12 +379,25 @@ export async function writeDocxLayout(paras: LPara[], d: LDoc): Promise<Uint8Arr
   let imgN = 0;
   const used = new Set<string>();
   const rPr = (r: { b?: boolean; i?: boolean; size?: number; sp?: number; font?: 'r' | 's' | 'm'; color?: string; face?: string }) => { const fn = esc(r.face ?? FONT[r.font ?? 'r']); if (r.face) used.add(`${r.face}|${r.b ? 1 : 0}${r.i ? 1 : 0}`); return `<w:rPr><w:rFonts w:ascii="${fn}" w:hAnsi="${fn}" w:cs="${fn}"/>${r.b ? '<w:b/>' : ''}${r.i ? '<w:i/>' : ''}${r.color ? `<w:color w:val="${r.color}"/>` : ''}${r.sp ? `<w:spacing w:val="${tw(r.sp)}"/>` : ''}${r.size ? `<w:sz w:val="${Math.max(2, Math.round(r.size * 2))}"/><w:szCs w:val="${Math.max(2, Math.round(r.size * 2))}"/>` : ''}</w:rPr>`; };
-  const sect = (hdr: boolean, ftr: boolean, start?: number) => `<w:sectPr>${d.header ? `<w:headerReference w:type="default" r:id="${hdr ? 'rHdr' : 'rHdr0'}"/>` : ''}${d.footer ? `<w:footerReference w:type="default" r:id="${ftr ? 'rFtr' : 'rFtr0'}"/>` : ''}<w:pgSz w:w="${tw(d.w)}" w:h="${tw(d.h)}"/><w:pgMar w:top="${tw(d.top)}" w:right="${tw(d.right)}" w:bottom="${tw(d.bottom)}" w:left="${tw(d.left)}" w:header="${tw(d.hdr)}" w:footer="${tw(d.ftr)}" w:gutter="0"/>${start != null ? `<w:pgNumType w:start="${start}"/>` : ''}</w:sectPr>`;
-  const body = paras.map((p) => {
+  const sect = (hdr: boolean, ftr: boolean, start?: number, sec?: { cols?: number; geom?: { w1: number; gap: number; w2: number }; cont?: boolean }) => `<w:sectPr>${d.header ? `<w:headerReference w:type="default" r:id="${hdr ? 'rHdr' : 'rHdr0'}"/>` : ''}${d.footer ? `<w:footerReference w:type="default" r:id="${ftr ? 'rFtr' : 'rFtr0'}"/>` : ''}${sec?.cont ? '<w:type w:val="continuous"/>' : ''}<w:pgSz w:w="${tw(d.w)}" w:h="${tw(d.h)}"/><w:pgMar w:top="${tw(d.top)}" w:right="${tw(d.right)}" w:bottom="${tw(d.bottom)}" w:left="${tw(d.left)}" w:header="${tw(d.hdr)}" w:footer="${tw(d.ftr)}" w:gutter="0"/>${start != null ? `<w:pgNumType w:start="${start}"/>` : ''}${sec?.cols === 2 && sec.geom ? `<w:cols w:num="2" w:equalWidth="0"><w:col w:w="${tw(sec.geom.w1)}" w:space="${tw(sec.geom.gap)}"/><w:col w:w="${tw(sec.geom.w2)}"/></w:cols>` : ''}</w:sectPr>`;
+  const anyCols = paras.some((q) => q.cols === 2);
+  // a new section starts wherever the column count changes
+  const ps = paras.map((q, i) => ((q.cols ?? 1) !== (paras[i + 1]?.cols ?? 1) && !q.sectEnd && paras[i + 1] ? { ...q, sectEnd: { header: !!d.header, footer: !!d.footer, cont: true } } : q));
+  const secOf = (q: LPara) => ({ cols: q.cols, geom: q.cgeom, cont: anyCols });
+  const cellTable = (p: LPara) => {
+    const cw = p.colw!;
+    const grid = `<w:tblGrid>${cw.map((w) => `<w:gridCol w:w="${tw(w)}"/>`).join('')}</w:tblGrid>`;
+    const b = '<w:top w:val="single" w:sz="4" w:space="0" w:color="595959"/><w:left w:val="single" w:sz="4" w:space="0" w:color="595959"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="595959"/><w:right w:val="single" w:sz="4" w:space="0" w:color="595959"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="595959"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="595959"/>';
+    const rows = p.cells!.map((r, ri) => `<w:tr><w:trPr><w:cantSplit/>${p.rowh?.[ri] ? `<w:trHeight w:val="${tw(p.rowh[ri])}" w:hRule="atLeast"/>` : ''}</w:trPr>${r.map((c, ci) => `<w:tc><w:tcPr><w:tcW w:w="${tw(cw[ci])}" w:type="dxa"/>${c.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${c.fill}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/>${c.ind && c.ind > 0.5 ? `<w:ind w:left="${tw(c.ind)}"/>` : ''}${c.align && c.align !== 'left' ? `<w:jc w:val="${c.align}"/>` : ''}</w:pPr>${c.runs.map((x) => `<w:r>${rPr(x)}<w:t xml:space="preserve">${esc(x.text)}</w:t></w:r>`).join('')}</w:p></w:tc>`).join('')}</w:tr>`).join('');
+    const spacer = (p.before ?? 0) > 1 ? `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${tw(p.before!)}" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>` : '';
+    return `${spacer}<w:tbl><w:tblPr><w:tblW w:w="${tw(cw.reduce((a, c) => a + c, 0))}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${b}</w:tblBorders><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>${grid}${rows}</w:tbl>`;
+  };
+  const body = ps.map((p) => {
+    if (p.cells && p.colw) return cellTable(p) + (p.sectEnd ? `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>${sect(p.sectEnd.header, p.sectEnd.footer, p.sectEnd.start, secOf(p))}</w:pPr></w:p>` : '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>');
     if (p.table) {
-      return tableXml(p.table, tw(d.w - d.left - d.right)) + (p.sectEnd ? `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>${sect(p.sectEnd.header, p.sectEnd.footer, p.sectEnd.start)}</w:pPr></w:p>` : '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>');
+      return tableXml(p.table, tw(d.w - d.left - d.right)) + (p.sectEnd ? `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>${sect(p.sectEnd.header, p.sectEnd.footer, p.sectEnd.start, secOf(p))}</w:pPr></w:p>` : '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>');
     }
-    const pPr = `<w:pPr>${p.pageBreak ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="${tw(p.before ?? 0)}" w:after="0"${p.line ? ` w:line="${tw(p.line)}" w:lineRule="exact"` : ''}/>${p.left || p.first ? `<w:ind w:left="${tw(p.left ?? 0)}"${p.first && p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : p.first ? ` w:firstLine="${tw(p.first)}"` : ''}/>` : ''}${p.align && p.align !== 'left' ? `<w:jc w:val="${p.align}"/>` : ''}${p.sectEnd ? sect(p.sectEnd.header, p.sectEnd.footer, p.sectEnd.start) : ''}</w:pPr>`;
+    const pPr = `<w:pPr>${p.pageBreak ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="${tw(p.before ?? 0)}" w:after="${tw(p.after ?? 0)}"${p.line ? ` w:line="${tw(p.line)}" w:lineRule="exact"` : ''}/>${p.left || p.first ? `<w:ind w:left="${tw(p.left ?? 0)}"${p.first && p.first < 0 ? ` w:hanging="${tw(-p.first)}"` : p.first ? ` w:firstLine="${tw(p.first)}"` : ''}/>` : ''}${p.align && p.align !== 'left' ? `<w:jc w:val="${p.align}"/>` : ''}${p.sectEnd ? sect(p.sectEnd.header, p.sectEnd.footer, p.sectEnd.start, secOf(p)) : ''}</w:pPr>`;
     if (p.image) {
       const id = ++imgN;
       z.file(`word/media/image${id}.${p.image.ext}`, p.image.data);
@@ -387,7 +405,7 @@ export async function writeDocxLayout(paras: LPara[], d: LDoc): Promise<Uint8Arr
       const cx = Math.round(p.image.w * EMU), cy = Math.round(p.image.h * EMU);
       return `<w:p>${pPr}<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Picture ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="image${id}.${p.image.ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rImg${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
     }
-    const runs = (p.runs ?? []).map((r) => `<w:r>${rPr(r)}<w:t xml:space="preserve">${esc(r.text)}</w:t></w:r>`).join('');
+    const runs = (p.colBreak ? '<w:r><w:br w:type="column"/></w:r>' : '') + (p.runs ?? []).map((r) => `<w:r>${rPr(r)}<w:t xml:space="preserve">${esc(r.text)}</w:t></w:r>`).join('') + (p.colBreakAfter ? '<w:r><w:br w:type="column"/></w:r>' : '');
     return `<w:p>${pPr}${runs}</w:p>`;
   }).join('');
 
@@ -428,6 +446,6 @@ export async function writeDocxLayout(paras: LPara[], d: LDoc): Promise<Uint8Arr
   z.file('[Content_Types].xml', `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>${types.join('')}</Types>`);
   z.file('_rels/.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
   z.file('word/_rels/document.xml.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);
-  z.file('word/document.xml', `${XML}<w:document ${NSW} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}${sect(d.last?.header ?? !!d.header, d.last?.footer ?? !!d.footer, d.last?.start)}</w:body></w:document>`);
+  z.file('word/document.xml', `${XML}<w:document ${NSW} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}${sect(d.last?.header ?? !!d.header, d.last?.footer ?? !!d.footer, d.last?.start, secOf(paras[paras.length - 1] ?? {}))}</w:body></w:document>`);
   return z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
