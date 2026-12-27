@@ -2,7 +2,7 @@
  "privacy": {
   "title": "Privacy Policy",
   "desc": "How MeePDF handles your data: PDF files stay on your device, what the optional MeeBuilds account stores, and what analytics count.",
-  "updated": "26 December 2026",
+  "updated": "27 December 2026",
   "sections": [
    [
     "Who we are",
@@ -42,8 +42,8 @@
    [
     "Analytics",
     [
-     "MeePDF uses Firebase (Google) Analytics to count visits and see how the site is used. It records the page address you open (for example which tool page), the time, an approximate location from your network address, and your browser and device type. Google Analytics uses identifiers kept in your browser's storage or cookies to tell visits apart. It never sees your files, file names or anything you type into a tool.",
-     "You can block it with your browser's privacy settings or an ad or tracker blocker. MeePDF works the same without it. Google handles this data under its own privacy policy."
+     "MeePDF asks first, with a notice at the bottom of the page. Only if you choose Allow does it use Firebase (Google) Analytics to count visits and see how the site is used. It records the page address you open (for example which tool page), the time, an approximate location from your network address, and your browser and device type. Google Analytics uses identifiers kept in your browser's storage or cookies to tell visits apart. It never sees your files, file names or anything you type into a tool.",
+     "If you choose No thanks, or ignore the notice, no analytics code is loaded. You can change your choice at any time with the Analytics choice link in the footer. MeePDF works the same without it. Google handles this data under its own privacy policy."
     ]
    ],
    [
@@ -55,7 +55,7 @@
    [
     "Changes and contact",
     [
-     "We may update this policy. The date below shows the latest version. Questions: meepdf@meeket.in, LinkedIn https://linkedin.com/in/meeketank, or https://meeket.in. Last updated: 26 December 2026."
+     "We may update this policy. The date below shows the latest version. Questions: meepdf@meeket.in, LinkedIn https://linkedin.com/in/meeketank, or https://meeket.in. Last updated: 27 December 2026."
     ]
    ]
   ]
@@ -63,7 +63,7 @@
  "terms": {
   "title": "Terms and Conditions",
   "desc": "The terms for using MeePDF: free PDF tools that run in your browser, with notes on conversions, passwords, signatures and your MeeBuilds account.",
-  "updated": "26 December 2026",
+  "updated": "27 December 2026",
   "sections": [
    [
     "Using MeePDF",
@@ -122,7 +122,7 @@
    [
     "Changes and contact",
     [
-     "We may update MeePDF and these terms. The date below shows the latest version; continuing to use MeePDF means you accept the updated terms. Questions: meepdf@meeket.in, LinkedIn https://linkedin.com/in/meeketank, or https://meeket.in. Last updated: 26 December 2026."
+     "We may update MeePDF and these terms. The date below shows the latest version; continuing to use MeePDF means you accept the updated terms. Questions: meepdf@meeket.in, LinkedIn https://linkedin.com/in/meeketank, or https://meeket.in. Last updated: 27 December 2026."
     ]
    ]
   ]

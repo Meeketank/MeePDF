@@ -12,6 +12,7 @@ import { landing } from './ui/landing';
 import { toolBrowser } from './ui/browser';
 import { accountButton } from './account/ui';
 import { startAnalytics } from './account/account';
+import { showConsent } from './ui/consent';
 import LEGAL from './legal.json';
 import { idOf, pathOf, seoSection, SEO } from './seo';
 
@@ -49,7 +50,7 @@ const footer = h('footer.foot', h('div.wrap',
       const inner = [h('span', a.name, a.id === 'meepdf' ? h('em', 'you are here') : a.live ? null : h('em', 'soon')), h('small', a.blurb)];
       return a.live ? h('a', { href: a.url, target: a.id === 'meepdf' ? undefined : '_blank', rel: 'noopener', title: a.name }, ...inner) : h('span.soonapp', { title: `${a.name}, coming soon` }, ...inner);
     }))),
-  h('p.footfine', h('a', { href: '/privacy' }, 'Privacy Policy'), ' \u00b7 ', h('a', { href: '/terms' }, 'Terms and Conditions'), ' \u00b7 Developed by ', h('a', { href: MAKER.url, target: '_blank', rel: 'noopener' }, MAKER.name), ` \u00b7 \u00a9 ${new Date().getFullYear()} \u00b7 MeePDF is a MeeBuilds Application`)));
+  h('p.footfine', h('a', { href: '/privacy' }, 'Privacy Policy'), ' \u00b7 ', h('a', { href: '/terms' }, 'Terms and Conditions'), ' \u00b7 ', h('button.linkbtn', { onclick: () => showConsent(true) }, 'Analytics choice'), ' \u00b7 Developed by ', h('a', { href: MAKER.url, target: '_blank', rel: 'noopener' }, MAKER.name), ` \u00b7 \u00a9 ${new Date().getFullYear()} \u00b7 MeePDF is a MeeBuilds Application`)));
 app.replaceChildren(h('a.skip', { href: '#main', onclick: (e: Event) => { e.preventDefault(); root.focus(); } }, 'Skip to content'), header, root, footer);
 
 export function goto(id: string, files?: File[]) {
@@ -135,4 +136,5 @@ document.addEventListener('click', (e) => {
 window.addEventListener('unhandledrejection', (e) => { toast(String((e.reason as Error)?.message ?? e.reason).slice(0, 160), 'err'); });
 route();
 startAnalytics();
+setTimeout(() => showConsent(), 1200);
 (window as unknown as { __meepdf: unknown }).__meepdf = { TOOLS, goto, core };

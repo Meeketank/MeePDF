@@ -8,13 +8,23 @@ const avatar = (a: Account, size = 30) => a.picture
 
 function dialog(title: string, body: HTMLElement, head?: (close: () => void) => HTMLElement) {
   let closing = false;
+  const opener = document.activeElement as HTMLElement | null;
   const close = () => {
     if (closing) return; closing = true;
+    opener?.focus?.({ preventScroll: true });
     document.removeEventListener('keydown', esc);
     dlg.classList.add('out');
     setTimeout(() => dlg.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160);
   };
-  const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  const esc = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key !== 'Tab') return;
+    // keep Tab inside the window while it is open
+    const f = [...dlg.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), summary')].filter((x) => x.offsetParent);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
   const x = () => h('button.ib.xbtn', { 'aria-label': 'Close', onclick: close }, svgIcon('<path d="M6 6l12 12M18 6L6 18"/>', 18));
   const dlg = h('div.dlg', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, onclick: (e: Event) => { if (e.target === dlg) close(); } },
     h('div.dlgbox.acct', head ? head(close) : h('div.acthead', h('h3', title), x()), body));

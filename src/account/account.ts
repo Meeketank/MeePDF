@@ -24,14 +24,8 @@ type Profile = { displayName?: string | null; email?: string | null; phone?: str
 export type State = { status: 'off' | 'restoring' | 'signedIn'; user?: Account; needsProfile: boolean; banned: boolean; profileDown: boolean };
 
 export const BANNED_MESSAGE = 'Your account has been banned from MeeBuilds due to a violation.';
-/** Same ban test as MeeBI, MeeForms and MeeSite: banned = true, the name "banned", or an all-zero phone number. */
-export function isBanned(p: Profile | null | undefined) {
-  if (!p) return false;
-  if (p.banned === true) return true;
-  if (typeof p.displayName === 'string' && p.displayName.trim().toLowerCase() === 'banned') return true;
-  if (typeof p.phone === 'string') { const d = p.phone.trim().replace(/^\+\d{1,4}[\s-]+/, '').replace(/\D/g, ''); if (d.length >= 4 && /^0+$/.test(d)) return true; }
-  return false;
-}
+export { isBanned } from './ban';
+import { isBanned } from './ban';
 
 const ERRORS: Record<string, string> = {
   'auth/popup-blocked': 'Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.',
@@ -143,16 +137,23 @@ export async function deleteAccount(): Promise<string | null> {
   } catch (e) { return quiet(e) ? null : say(e); }
 }
 
-/** Counts page views with Firebase (Google) Analytics, after the page has settled. Never sees file names or contents. */
+const ANALYTICS_KEY = 'meepdf.analytics';
+export const analyticsChoice = () => localStorage.getItem(ANALYTICS_KEY) as 'yes' | 'no' | null;
+export function setAnalyticsChoice(v: 'yes' | 'no') {
+  localStorage.setItem(ANALYTICS_KEY, v);
+  if (v === 'yes') void runAnalytics();
+}
+async function runAnalytics() {
+  try {
+    const { initializeApp, getApps } = await import('firebase/app');
+    const app = getApps()[0] ?? initializeApp(FIREBASE_CONFIG);
+    const M = await import('firebase/analytics');
+    if (await M.isSupported()) M.getAnalytics(app);
+  } catch { /* blocked by the browser or an ad blocker: fine */ }
+}
+/** Counts page views with Firebase (Google) Analytics, only for people who chose Allow. Never sees file names or contents. */
 export function startAnalytics() {
-  const go = async () => {
-    try {
-      const { initializeApp, getApps } = await import('firebase/app');
-      const app = getApps()[0] ?? initializeApp(FIREBASE_CONFIG);
-      const M = await import('firebase/analytics');
-      if (await M.isSupported()) M.getAnalytics(app);
-    } catch { /* blocked by the browser or an ad blocker: fine */ }
-  };
+  if (analyticsChoice() !== 'yes') return;
   const ric = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;
-  if (ric) ric(() => void go()); else setTimeout(() => void go(), 2500);
+  if (ric) ric(() => void runAnalytics()); else setTimeout(() => void runAnalytics(), 2500);
 }
