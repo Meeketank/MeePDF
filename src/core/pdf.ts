@@ -1,8 +1,10 @@
-import * as pdfjs from 'pdfjs-dist';
+import type * as PdfjsLib from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { PDFDocument } from 'pdf-lib';
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+/** pdf.js is loaded the first time a PDF is opened, so the home page does not carry it. */
+let pdfjsP: Promise<typeof PdfjsLib> | null = null;
+export const loadPdfjs = () => (pdfjsP ??= import('pdfjs-dist').then((m) => { m.GlobalWorkerOptions.workerSrc = workerUrl; return m; }));
 
 export type Out = { name: string; data: Uint8Array | Blob; mime: string };
 export const MIME_PDF = 'application/pdf';
@@ -20,6 +22,7 @@ export function fmtSize(n: number) {
 const base = import.meta.env.BASE_URL;
 export async function openPdf(data: Uint8Array, password?: string) {
   // pdf.js takes ownership of the buffer, so hand it a copy
+  const pdfjs = await loadPdfjs();
   return pdfjs.getDocument({
     data: data.slice(),
     password,

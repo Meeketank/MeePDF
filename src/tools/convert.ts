@@ -1,7 +1,5 @@
-import * as pdfjs from 'pdfjs-dist';
 import { PDFDocument } from 'pdf-lib';
-import mammoth from 'mammoth';
-import { allText, baseName, bytesOf, canvasBlob, cellsOf, isRow, openPdf, pdfOut, renderPage, type Out, type PageText } from '../core/pdf';
+import { allText, baseName, bytesOf, canvasBlob, cellsOf, isRow, loadPdfjs, openPdf, pdfOut, renderPage, type Out, type PageText } from '../core/pdf';
 import { htmlToPdf } from '../core/htmlpdf';
 import { domToPdf } from '../core/domtopdf';
 import { xlsxToPdf } from '../core/xlsxpdf';
@@ -65,6 +63,7 @@ export const jpgToPdf: Tool = {
 async function pageImages(doc: Awaited<ReturnType<typeof openPdf>>, n: number): Promise<HTMLCanvasElement[]> {
   const page = await doc.getPage(n);
   const ops = await page.getOperatorList();
+  const pdfjs = await loadPdfjs();
   const found: HTMLCanvasElement[] = [];
   for (let i = 0; i < ops.fnArray.length; i++) {
     const fn = ops.fnArray[i];
@@ -346,7 +345,7 @@ export const wordToPdf: Tool = {
       if (/too large once unpacked/.test((e as Error).message)) throw e;
       if (!/not a Word|could not be read/.test((e as Error).message) && !/zip|central directory/i.test((e as Error).message)) console.warn('layout engine failed, using simple converter', e);
       let html: string;
-      try { html = (await mammoth.convertToHtml({ arrayBuffer: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer })).value; } catch { throw new Error('This file could not be read as a Word .docx document.'); }
+      try { html = (await (await import('mammoth')).default.convertToHtml({ arrayBuffer: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer })).value; } catch { throw new Error('This file could not be read as a Word .docx document.'); }
       return [pdfOut(name, await htmlToPdf(html, { page: o.page === 'doc' ? 'a4' : (o.page as 'a4'), landscape: !!o.land, serif: !!o.serif }))];
     }
   },

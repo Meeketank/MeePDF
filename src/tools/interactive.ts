@@ -230,7 +230,7 @@ export const compare: Tool = {
     let A: PdfJsDoc | null = null, B: PdfJsDoc | null = null;
     const names = ['', ''];
     const zone = (k: 0 | 1, label: string) => {
-      const box = h('div.cmpzone', h('h4', label));
+      const box = h('div.cmpzone', h('h2', label));
       const set = async (f: File) => {
         try { const d = await openPdf(await bytesOf(f)); if (k === 0) A = d; else B = d; names[k] = f.name; box.innerHTML = ''; box.append(h('h4', label), h('div.fname', f.name), h('div.fmeta', `${fmtSize(f.size)}, ${d.numPages} pages`)); void maybe(); }
         catch { toast(`${f.name} could not be opened (password protected or damaged).`, 'err'); }

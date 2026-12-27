@@ -46,7 +46,7 @@ export function toolBrowser(initial?: string): HTMLElement {
     grid.hidden = useSliders; sliders.hidden = !useSliders;
     if (useSliders) for (const [title, sub, ids] of SLIDERS) {
       const tools = ids.map((id) => TOOLS.find((t) => t.id === id)!).filter(Boolean);
-      sliders.append(h('section.slider', h('div.shead', h('h3', title), h('span', sub)), h('div.strack', ...tools.map((t) => h('div.sitem', toolCard(t))))));
+      sliders.append(h('section.slider', h('div.shead', h('h2', title), h('span', sub)), h('div.strack', ...tools.map((t) => h('div.sitem', toolCard(t))))));
     }
     list.forEach((t, i) => { const c = toolCard(t); c.style.setProperty('--i', String(Math.min(i, 14))); grid.append(c); });
     if (!list.length) grid.append(h('p.muted', 'No tool matches that. Try another word.'));

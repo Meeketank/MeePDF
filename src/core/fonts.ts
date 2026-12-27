@@ -1,4 +1,3 @@
-import fontkit from '@pdf-lib/fontkit';
 import type { PDFDocument, PDFFont } from 'pdf-lib';
 
 /** Document font name to the bundled open font that looks (and measures) the same or closest. */
@@ -32,7 +31,7 @@ export async function embedOpenFont(doc: PDFDocument, name: string | undefined, 
   const w = bold ? 700 : 400;
   const data = (await fetchFont(`${pkg}-${w}-${italic ? 'italic' : 'normal'}`)) ?? (await fetchFont(`${pkg}-${w}-normal`)) ?? (await fetchFont(`${pkg}-400-normal`));
   if (!data) return null;
-  if (!done.has(doc)) { doc.registerFontkit(fontkit); done.add(doc); }
+  if (!done.has(doc)) { doc.registerFontkit((await import('@pdf-lib/fontkit')).default); done.add(doc); }
   const f = await doc.embedFont(data, { subset: true });
   const k = (f as unknown as { embedder: { font: { characterSet: number[]; ascent: number; descent: number; lineGap: number; unitsPerEm: number } } }).embedder.font;
   customSets.set(f, new Set(k.characterSet));

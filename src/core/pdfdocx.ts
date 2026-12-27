@@ -5,8 +5,7 @@
  * shortcut: two columns of running text become a real two-column Word section; three or more columns are read as one flow.
  * Vector drawings, text that wraps around a picture and table border colours are not rebuilt.
  */
-import * as pdfjs from 'pdfjs-dist';
-import type { PageText, TextLine, PdfJsDoc } from './pdf';
+import { loadPdfjs, type PageText, type TextLine, type PdfJsDoc } from './pdf';
 import { isRow } from './pdf';
 import type { HF, LCell, LDoc, LPara, LRun } from './ooxml';
 
@@ -17,7 +16,7 @@ export async function placedImages(doc: PdfJsDoc, n: number): Promise<Placed[]> 
   const page = await doc.getPage(n);
   const vp = page.getViewport({ scale: 1 });
   const ops = await page.getOperatorList();
-  const O = pdfjs.OPS;
+  const O = (await loadPdfjs()).OPS;
   let m = [1, 0, 0, 1, 0, 0];
   const stack: number[][] = [];
   const mul = (a: number[], b: number[]) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];

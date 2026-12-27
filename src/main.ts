@@ -16,7 +16,7 @@ import LEGAL from './legal.json';
 import { idOf, pathOf, seoSection, SEO } from './seo';
 
 const app = document.getElementById('app')!;
-const root = h('main#main');
+const root = h('main', { id: 'main', tabindex: '-1' });
 let cleanup: unknown;
 const SITE = 'https://meepdf.meeket.in';
 
@@ -50,7 +50,7 @@ const footer = h('footer.foot', h('div.wrap',
       return a.live ? h('a', { href: a.url, target: a.id === 'meepdf' ? undefined : '_blank', rel: 'noopener', title: a.name }, ...inner) : h('span.soonapp', { title: `${a.name}, coming soon` }, ...inner);
     }))),
   h('p.footfine', h('a', { href: '/privacy' }, 'Privacy Policy'), ' \u00b7 ', h('a', { href: '/terms' }, 'Terms and Conditions'), ' \u00b7 Developed by ', h('a', { href: MAKER.url, target: '_blank', rel: 'noopener' }, MAKER.name), ` \u00b7 \u00a9 ${new Date().getFullYear()} \u00b7 MeePDF is a MeeBuilds Application`)));
-app.replaceChildren(header, root, footer);
+app.replaceChildren(h('a.skip', { href: '#main', onclick: (e: Event) => { e.preventDefault(); root.focus(); } }, 'Skip to content'), header, root, footer);
 
 export function goto(id: string, files?: File[]) {
   if (files) handoff.files = files;

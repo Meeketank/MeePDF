@@ -115,10 +115,10 @@ export function mountToolPage(tool: Tool, root: HTMLElement, goto: (id: string, 
 
   if (tool.partial) root.append(h('div.partial', svgIcon('<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16v.5"/>', 18), h('span', tool.partial)));
   root.append(
-    h('div.work', h('div.left', drop, list), h('aside.right', optsHost, runBtn, status)),
+    h('div.work', h('div.left', drop, list), h('div.right', optsHost, runBtn, status)),
     resultHost,
   );
-  if (tool.opts?.length) optsHost.append(h('h3', 'Options'), buildOptions(tool.opts, vals, () => {}));
+  if (tool.opts?.length) optsHost.append(h('h2', 'Options'), buildOptions(tool.opts, vals, () => {}));
   else optsHost.append(h('p.nohelp', 'No options needed. Add your file and run.'));
   if (handoff.files.length) { add(handoff.files); handoff.files = []; } else refresh();
 }
