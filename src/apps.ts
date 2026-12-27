@@ -8,5 +8,6 @@ export const MEE_APPS: MeeApp[] = [
   { id: 'meepdf', name: 'MeePDF', blurb: 'PDF tools', url: 'https://meepdf.meeket.in', live: true },
   { id: 'meebg', name: 'MeeBG', blurb: 'Background remover', url: 'https://meebg.meeket.in', live: true },
   { id: 'meedwell', name: 'MeeDwell', blurb: 'Home design studio', url: 'https://meedwell.meeket.in', live: true },
+  { id: 'meepic', name: 'MeePic', blurb: 'Photo editor', url: 'https://meepic.meeket.in', live: true },
 ];
 export const MAKER = { name: 'Meeket Tank', url: 'https://linkedin.com/in/meeketank' };
