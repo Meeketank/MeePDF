@@ -24,10 +24,11 @@ function page(file, title, desc, url, bodyHtml, jsonld) {
     .replace(/(<meta property="og:description" content=")[^"]*/, `$1${esc(desc)}`)
     .replace(/(<meta property="og:url" content=")[^"]*/, `$1${url}`)
     .replace('</head>', `  <meta name="twitter:title" content="${esc(title)}" />\n  <meta name="twitter:description" content="${esc(desc)}" />\n  <meta name="twitter:image" content="${SITE}/og-image.png" />\n  ${jsonld.map(ld).join('\n  ')}\n</head>`)
-    .replace('<div id="app"></div>', `<div id="app"><main>${bodyHtml}</main></div>`);
+    .replace('<div id="app"></div>', `<div id="app"><main>${bodyHtml}${FAMILY}</main></div>`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, h);
 }
+const FAMILY = `<footer><p>More free MeeBuilds applications by Meeket Tank: <a href="https://meebi.meeket.in/">MeeBI</a> · <a href="https://meeforms.meeket.in/">MeeForms</a> · <a href="https://meesite.meeket.in/">MeeSite</a> · <a href="https://meecut.meeket.in/">MeeCut</a> · <a href="https://meebg.meeket.in/">MeeBG</a> · <a href="https://meedwell.meeket.in/">MeeDwell</a> · <a href="https://meedraw.meeket.in/">MeeDraw</a> · <a href="https://meepic.meeket.in/">MeePic</a> · <a href="https://meeslide.meeket.in/">MeeSlide</a> · <a href="https://meedoc.meeket.in/">MeeDoc</a> · <a href="https://meebuilds.meeket.in/">MeeBuilds</a> (all apps, one account)</p></footer>`;
 const links = seo.map((s) => `<li><a href="/${s.slug}">${esc(nm(s.id))}</a></li>`).join('');
 const urls = [{ loc: '/', p: '1.0' }, { loc: '/tools', p: '0.8' }];
 
