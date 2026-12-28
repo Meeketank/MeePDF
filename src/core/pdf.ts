@@ -89,6 +89,34 @@ const SYMBOLS: Record<string, string> = { '\uF0B7': '\u2022', '\uF0A7': '\u25AA'
 export type TextLine = { text: string; x: number; y: number; size: number; w: number; bold: boolean; items: { str: string; x: number; w: number; size?: number; bold?: boolean; italic?: boolean; fam?: 'r' | 's' | 'm'; color?: string; face?: string; bg?: string }[] };
 export type PageText = { width: number; height: number; lines: TextLine[] };
 
+/** Small filled round shapes (list bullets that a PDF draws as a vector disc, not as a character): centre in page points, top-down. */
+async function vectorDots(page: { getOperatorList(): Promise<{ fnArray: number[]; argsArray: unknown[] }> }, pageH: number) {
+  const O = (await loadPdfjs()).OPS;
+  const ops = await page.getOperatorList();
+  let m = [1, 0, 0, 1, 0, 0];
+  const st: number[][] = [];
+  const out: { x: number; y: number; d: number }[] = [];
+  for (let i = 0; i < ops.fnArray.length; i++) {
+    const fn = ops.fnArray[i], a = ops.argsArray[i] as unknown[];
+    if (fn === O.save) st.push(m.slice());
+    else if (fn === O.restore) m = st.pop() ?? m;
+    else if (fn === O.transform) { const t = a as number[]; m = [t[0] * m[0] + t[1] * m[2], t[0] * m[1] + t[1] * m[3], t[2] * m[0] + t[3] * m[2], t[2] * m[1] + t[3] * m[3], t[4] * m[0] + t[5] * m[2] + m[4], t[4] * m[1] + t[5] * m[3] + m[5]]; }
+    else if (fn === O.constructPath && a[0] === O.fill) {
+      const d = Object.values(a[1] as Record<string, number>[])[0] as unknown as Record<string, number>, mm = a[2] as Record<string, number>;
+      const v = Object.values(d ?? {}), x0 = mm[0], y0 = mm[1], x1 = mm[2], y1 = mm[3];
+      let curved = false;
+      for (let k = 0; k < v.length;) { const t = v[k]; if (t === 2) { curved = true; break; } k += t === 0 || t === 1 ? 3 : t === 2 ? 7 : 1; }
+      if (!curved) continue;
+      const w = Math.hypot(m[0], m[1]) * (x1 - x0), h = Math.hypot(m[2], m[3]) * (y1 - y0);
+      if (w < 1.5 || w > 9 || Math.abs(w - h) > w * 0.35) continue;
+      const cx = m[0] * (x0 + x1) / 2 + m[2] * (y0 + y1) / 2 + m[4], cy = m[1] * (x0 + x1) / 2 + m[3] * (y0 + y1) / 2 + m[5];
+      out.push({ x: cx, y: pageH - cy, d: w });
+    }
+  }
+  return out;
+}
+
+
 /** Text of one page grouped into lines, y measured from the top in PDF points. */
 export async function pageText(doc: PdfJsDoc, n: number, withColor = false): Promise<PageText> {
   const page = await doc.getPage(n);
@@ -129,6 +157,13 @@ export async function pageText(doc: PdfJsDoc, n: number, withColor = false): Pro
     let face: string | undefined;
     try { const fo = it.fontName && page.commonObjs.has(it.fontName) ? (page.commonObjs.get(it.fontName) as { name?: string }) : null; face = fo?.name; } catch { /* not loaded */ }
     items.push({ str: it.str.replace(/[\uF000-\uF8FF]/g, (c) => SYMBOLS[c] ?? '\u2022'), x: e, y: vp.height - f, size, w: it.width, bold: bold || /bold/i.test(face ?? ''), italic: /italic|oblique/i.test(fn + (face ?? '')), fam, color: inkAt(e, vp.height - f - size * 0.85, it.width, size * 1.05), face, bg: bgAt(e, vp.height - f - size * 0.85, size * 1.05) });
+  }
+  if (withColor) {
+    // bullets drawn as small discs: give each one a real bullet character just before its line's text
+    for (const dot of await vectorDots(page, vp.height)) {
+      const nb = items.filter((q) => Math.abs((q.y - q.size * 0.3) - dot.y) < q.size * 0.6 && q.x > dot.x && q.x - dot.x < q.size * 3).sort((p, q) => p.x - q.x)[0];
+      if (nb && !items.some((q) => q.x <= dot.x && q.x + q.w >= dot.x && Math.abs(q.y - nb.y) < 2)) items.push({ ...nb, str: '\u2022', x: dot.x - dot.d / 2, w: dot.d * 1.2 });
+    }
   }
   const lines: TextLine[] = [];
   const sorted = items.sort((p, q) => Math.abs(p.y - q.y) < Math.min(p.size, q.size) * 0.5 ? p.x - q.x : p.y - q.y);

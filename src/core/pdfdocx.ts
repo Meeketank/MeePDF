@@ -340,7 +340,9 @@ export function layoutDocument(pages: PageText[], imgs: Placed[][], keepPages: b
           const colMid = colAlign[k] === 'right' ? pct(split.map((r) => (same ? box(r[k])[1] : cx1)), 0.5) : 0;
           const exact = colAlign[k] === 'right' ? Math.abs(cx1 - colMid) < 2 : colAlign[k] === 'center' ? Math.abs((cx0 + cx1) / 2 - pct(split.map((r) => (same ? (box(r[k])[0] + box(r[k])[1]) / 2 : 0)), 0.5)) < 2 : false;
           // aligned columns use real Word alignment; any other cell is placed at its exact position with an indent
-          row[k] = { runs: runsOf([cl], [], spTable), align: exact ? colAlign[k] : 'left', ind: exact ? 0 : Math.max(0, cx0 - (edges[k] + PAD)), fill: its[0].bg };
+          // a cell that sits against its column's right edge is right aligned, never pushed there with a huge indent
+          const atRight = !exact && Math.abs(cx1 - (edges[k] + colw[k] - PAD)) < 6 && cx0 - (edges[k] + PAD) > colw[k] * 0.3;
+          row[k] = { runs: runsOf([cl], [], spTable), align: exact ? colAlign[k] : atRight ? 'right' : 'left', ind: exact || atRight ? 0 : Math.max(0, Math.min(cx0 - (edges[k] + PAD), colw[k] * 0.45)), fill: its[0].bg };
         });
         const f = row.find((c) => c.fill)?.fill; if (f) for (const c of row) if (!c.runs.length) c.fill = f;
         return row;
