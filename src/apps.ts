@@ -9,5 +9,8 @@ export const MEE_APPS: MeeApp[] = [
   { id: 'meebg', name: 'MeeBG', blurb: 'Background remover', url: 'https://meebg.meeket.in', live: true },
   { id: 'meedwell', name: 'MeeDwell', blurb: 'Home design studio', url: 'https://meedwell.meeket.in', live: true },
   { id: 'meepic', name: 'MeePic', blurb: 'Photo editor', url: 'https://meepic.meeket.in', live: true },
+  { id: 'meedoc', name: 'MeeDoc', blurb: 'Documents', url: 'https://meedoc.meeket.in', live: true },
+  { id: 'meeslide', name: 'MeeSlide', blurb: 'Presentations', url: 'https://meeslide.meeket.in', live: true },
+  { id: 'meedraw', name: 'MeeDraw', blurb: 'Diagrams and 3D', url: 'https://meedraw.meeket.in', live: true },
 ];
 export const MAKER = { name: 'Meeket Tank', url: 'https://linkedin.com/in/meeketank' };
