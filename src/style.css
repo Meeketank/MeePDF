@@ -142,9 +142,9 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acc); }
 .eprops.empty { display: none; }
 .pr { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); } .pr.col { width: 100%; }
 .pr input[type=number] { width: 70px; padding: 5px 8px; } .pr select { padding: 5px 8px; width: auto; }
-.epages { height: 72vh; min-height: 420px; overflow: auto; background: #8b93a1; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.epages { touch-action: pan-x pan-y; height: 72vh; min-height: 420px; overflow: auto; background: #8b93a1; padding: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 [data-theme="dark"] .epages { background: #0c0f14; }
-.pg { position: relative; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); flex: none; touch-action: pan-x pan-y pinch-zoom; }
+.pg { margin: 0 auto; position: relative; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); flex: none; touch-action: pan-x pan-y; }
 .pg canvas { display: block; }
 .layer { position: absolute; inset: 0; }
 .drawing .layer { touch-action: none; cursor: crosshair; }
@@ -438,3 +438,11 @@ main:focus { outline: none; }
 .consent.out { opacity: 0; transform: translateY(8px); transition: opacity .18s, transform .18s; }
 .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .consent { animation: none; } .consent.out { transition: none; } }
+
+.ctx { position: fixed; z-index: 90; min-width: 200px; padding: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .28); animation: dlgpop .14s ease-out; }
+.ctxi { display: flex; justify-content: space-between; gap: 24px; align-items: center; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; cursor: pointer; min-height: 36px; }
+.ctxi:hover:not(:disabled), .ctxi:focus-visible { background: var(--surface2); outline: none; }
+.ctxi:disabled { opacity: .45; cursor: default; }
+.ctxi kbd { font: inherit; font-size: 12px; color: var(--muted); }
+.ctxsep { height: 1px; background: var(--border); margin: 5px 4px; }
+@media (prefers-reduced-motion: reduce) { .ctx { animation: none; } }

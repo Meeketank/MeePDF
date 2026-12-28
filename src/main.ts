@@ -13,6 +13,7 @@ import { toolBrowser } from './ui/browser';
 import { accountButton } from './account/ui';
 import { startAnalytics } from './account/account';
 import { showConsent } from './ui/consent';
+import { installContextMenu } from './ui/ctxmenu';
 import LEGAL from './legal.json';
 import { idOf, pathOf, seoSection, SEO } from './seo';
 
@@ -136,5 +137,11 @@ document.addEventListener('click', (e) => {
 window.addEventListener('unhandledrejection', (e) => { toast(String((e.reason as Error)?.message ?? e.reason).slice(0, 160), 'err'); });
 route();
 startAnalytics();
+installContextMenu(() => [
+  { label: 'All tools', run: () => goto('') },
+  { label: document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode', run: () => themeBtn.click() },
+  { label: 'Privacy Policy', run: () => navigate('/privacy') },
+  { label: 'Terms and Conditions', run: () => navigate('/terms') },
+]);
 setTimeout(() => showConsent(), 1200);
 (window as unknown as { __meepdf: unknown }).__meepdf = { TOOLS, goto, core };

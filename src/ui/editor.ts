@@ -1,3 +1,4 @@
+import { showCtx } from './ctxmenu';
 import { PDFDocument, degrees, rgb } from 'pdf-lib';
 import { baseName, bytesOf, canvasBlob, loadLib, openPdf, pageText, renderPage, type Out, type PdfJsDoc, pdfOut } from '../core/pdf';
 import { canEncode, textImage } from '../core/text';
@@ -77,8 +78,53 @@ export class PageEditor {
     this.style.color = mode === 'sign' ? '#1d4ed8' : mode === 'edit' ? '#d32f2f' : '#000000';
     this.el = h('div.editor', this.bar, this.props, this.scroller);
     window.addEventListener('keydown', this.onKey);
+    this.scroller.addEventListener('contextmenu', this.onCtx);
+    // pinch or Ctrl+wheel over the pages zooms the pages only, never the whole website
+    this.scroller.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); this.zoomBy(Math.exp(-e.deltaY * (Math.abs(e.deltaY) >= 50 ? 0.002 : 0.01)), e.clientX, e.clientY); }, { passive: false });
+    let d0 = 0, z0 = 1;
+    const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    this.scroller.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { d0 = dist(e.touches); z0 = this.zoom; } }, { passive: true });
+    this.scroller.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 2 || !d0) return;
+      e.preventDefault();
+      const t = e.touches;
+      this.zoomTo(z0 * dist(t) / d0, (t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2);
+    }, { passive: false });
+    this.scroller.addEventListener('touchend', () => { d0 = 0; });
   }
-  destroy() { window.removeEventListener('keydown', this.onKey); this.observer?.disconnect(); }
+  private zoomBy(f: number, cx: number, cy: number) { this.zoomTo(this.zoom * f, cx, cy); }
+  /** Set the zoom and keep the point under the fingers or the mouse where it is. */
+  private zoomTo(z: number, cx: number, cy: number) {
+    const nz = Math.max(0.4, Math.min(4, z));
+    if (nz === this.zoom || !this.pages.length) return;
+    const sr = this.scroller.getBoundingClientRect();
+    const k = nz / this.zoom;
+    const px = cx - sr.left + this.scroller.scrollLeft, py = cy - sr.top + this.scroller.scrollTop;
+    this.zoom = nz;
+    this.fit(false);
+    this.scroller.scrollLeft = px * k - (cx - sr.left);
+    this.scroller.scrollTop = py * k - (cy - sr.top);
+    clearTimeout(this.zt);
+    this.zt = window.setTimeout(() => this.fit(), 160);
+  }
+  private zt = 0;
+  private onCtx = (e: MouseEvent) => {
+    const t = e.target as HTMLElement;
+    const ob = t.closest<HTMLElement>('.ob');
+    if (t.closest('[contenteditable="true"]')) return; // typing inside a text box: the app's field menu handles it
+    e.preventDefault();
+    if (ob) this.select(+ob.dataset.id!);
+    const mid = { x: this.scroller.getBoundingClientRect().left + this.scroller.clientWidth / 2, y: this.scroller.getBoundingClientRect().top + this.scroller.clientHeight / 2 };
+    showCtx(e.clientX, e.clientY, [
+      { label: 'Undo', hint: 'Ctrl+Z', disabled: !this.undoStack.length, run: () => this.undo() },
+      { label: 'Delete', hint: 'Del', disabled: this.sel === null, run: () => this.del() },
+      'sep',
+      { label: 'Zoom in', run: () => this.zoomBy(1.25, mid.x, mid.y) },
+      { label: 'Zoom out', run: () => this.zoomBy(0.8, mid.x, mid.y) },
+      { label: 'Fit to width', run: () => { this.zoom = 1; this.fit(); } },
+    ]);
+  };
+  destroy() { clearTimeout(this.zt); window.removeEventListener('keydown', this.onKey); this.observer?.disconnect(); }
 
   async load(file: File | Uint8Array, name?: string) {
     this.data = file instanceof Uint8Array ? file : await bytesOf(file);
@@ -104,12 +150,13 @@ export class PageEditor {
     this.buildBar();
   }
 
-  private fit() {
+  private fit(repaint = true) {
     const avail = Math.max(240, this.scroller.clientWidth - 20 || (this.el.clientWidth - 20) || 700);
     const maxW = Math.max(...this.pages.map((p) => p.w));
     this.s = Math.min(avail / maxW, 1.6) * this.zoom;
-    this.pages.forEach((p) => { p.box.style.width = `${p.w * this.s}px`; p.box.style.height = `${p.h * this.s}px`; p.done = false; });
+    this.pages.forEach((p) => { p.box.style.width = `${p.w * this.s}px`; p.box.style.height = `${p.h * this.s}px`; p.canvas.style.width = `${p.w * this.s}px`; p.canvas.style.height = `${p.h * this.s}px`; p.done = false; });
     this.renderObjs();
+    if (!repaint) return;
     this.pages.forEach((p, i) => { const r = p.box.getBoundingClientRect(), sr = this.scroller.getBoundingClientRect(); if (r.bottom > sr.top - 400 && r.top < sr.bottom + 400) void this.paint(i); });
   }
   private async paint(i: number) {
